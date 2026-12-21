@@ -69,3 +69,23 @@ button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(-
 .prize .rarity.SR { color: var(--c-SR); }
 .prize .rarity.R { color: var(--c-R); }
 .prize .rarity.N { color: var(--c-N); }
+
+/* 管理画面 */
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 8px 0; }
+.field { display: flex; flex-direction: column; font-size: 0.85rem; }
+.check { display: block; margin: 4px 0; }
+input[type=text], input[type=number], select, textarea {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff;
+}
+textarea { width: 100%; }
+input.num { width: 90px; }
+.row input[type=text] { flex: 1; min-width: 140px; }
+.scroll { max-height: 320px; overflow: auto; margin: 8px 0; }
+.prizeRow { display: flex; gap: 12px; align-items: center; border-left: 6px solid var(--c-N); padding: 8px 0 8px 10px; border-bottom: 1px solid var(--border); }
+.prizeRow.UR { border-left-color: var(--c-UR); } .prizeRow.SSR { border-left-color: var(--c-SSR); }
+.prizeRow.SR { border-left-color: var(--c-SR); } .prizeRow.R { border-left-color: var(--c-R); }
+.prizeRow .prizeFields { flex: 1; }
+.prizeRow img.mini { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
+.prizeRow .kind { width: 64px; text-align: center; color: #777; }
+table.history { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table.history th, table.history td { border-bottom: 1px solid var(--border); padding: 6px; text-align: left; }

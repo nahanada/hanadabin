@@ -9,9 +9,10 @@ type Draw = {
   id: string; drawn_at: string; claimed_at: string | null; batch_id: string;
   gacha: { id: string; title: string }; prize: Prize;
 };
-type View = { listener: { name: string }; draws: Draw[]; rates: unknown[] } | null;
+type Rate = { gacha_id: string; prizes: { name: string; rarity: string; percent: number }[] };
+type View = { listener: { name: string }; draws: Draw[]; rates: Rate[] } | null;
 
-function prizeCard(d: Draw): HTMLElement {
+function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
   const p = d.prize;
   const card = el('div', { class: `card prize ${p.rarity}` });
   const body = el('div');
@@ -30,6 +31,17 @@ function prizeCard(d: Draw): HTMLElement {
   if (p.kind === 'text' && p.text_body) body.append(el('pre', { text: p.text_body }));
   if (url) {
     body.append(el('a', { text: '保存・ダウンロード', attrs: { href: url, download: p.name, target: '_blank', rel: 'noopener' } }));
+  }
+  if (d.claimed_at) {
+    body.append(el('div', { class: 'muted', text: '受け取り済み' }));
+  } else {
+    const b = el('button', { class: 'btn ghost', text: '受け取り済みにする', attrs: { type: 'button' } });
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      await supabase.rpc('mark_claimed', { p_token: token, p_draw_id: d.id });
+      reload();
+    });
+    body.append(b);
   }
   card.append(body);
   return card;
@@ -50,7 +62,12 @@ export async function renderListener(root: HTMLElement, token: string): Promise<
       ? `${view.listener.name} さんの景品（${view.draws.length}件）`
       : `${view.listener.name} さん、まだ景品はありません。配信者がガチャを引くと、ここに表示されます。`;
     status.className = view.draws.length ? '' : 'muted';
-    list.replaceChildren(...view.draws.map(prizeCard));
+    const rateCards = view.rates.map((r) => {
+      const title = view.draws.find((d) => d.gacha.id === r.gacha_id)?.gacha.title ?? '';
+      return el('div', { class: 'card' }, el('h3', { text: `${title} の排出率` }),
+        ...r.prizes.map((x) => el('div', { text: `${x.rarity} ${x.name}：${x.percent}%` })));
+    });
+    list.replaceChildren(...view.draws.map((d) => prizeCard(d, token, () => void load())), ...rateCards);
   };
 
   await load();
