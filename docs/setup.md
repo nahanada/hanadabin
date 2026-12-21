@@ -46,27 +46,19 @@
 
 私に教えてほしいこと: 完了した旨だけ（ID・シークレットは不要）
 
-## 3. GitHub と Vercel（公開）
+## 3. GitHub Pages（公開）
 
-1. GitHub（`nahanada`）で新しいリポジトリを **Public** で作成します
-   - 名前: `hanadabin`（READMEなどは追加しない・空のまま）
-2. このフォルダのコミットとプッシュは、私が代わりに行えます（「コミットして」と伝えてください）。プッシュ前にリポジトリのURLを教えてください
-3. https://vercel.com にGitHubアカウントでサインアップします（Hobby プラン。カード不要）
-4. 「Add New → Project」→ `hanadabin` リポジトリを Import します
-   - Framework Preset: **Vite**（自動検出されます）
-   - Environment Variables に次の2つを追加します
-     - `VITE_SUPABASE_URL` = Project URL
-     - `VITE_SUPABASE_ANON_KEY` = anon キー
-5. 「Deploy」します。公開URL（`https://hanadabin-xxxx.vercel.app`）を控えます（任意で Project Name を `hanadabin` にして短いURLにできます）
-6. Supabase →「Authentication」→「URL Configuration」を設定します
-   - Site URL: Vercelの公開URL
-   - Redirect URLs: `<Vercelの公開URL>/**` と `http://localhost:5173/**` の2つ
+Vercelは電話番号認証で登録できなかったため、GitHub Pagesで公開します。
 
-私に教えてほしいこと: リポジトリURL、Vercelの公開URL
+1. GitHub（`nahanada`）の公開リポジトリ `hanadabin` に、`main` ブランチをpushします
+2. リポジトリの Settings → Pages → Source を **GitHub Actions** にします
+3. `main` へのpushのたびに、`.github/workflows/deploy.yml` が自動でビルド・公開します
+   - 公開URL: https://nahanada.github.io/hanadabin/
+   - Supabaseの接続情報（URLとpublishableキー）は公開前提の値なので、ワークフローに直接書いています
+4. Supabase → Authentication → URL Configuration に、Site URL（上記URL）と、Redirect URLs（`https://nahanada.github.io/hanadabin/**` と `http://localhost:5173/**`）を設定します
 
 ## 4. 休眠対策の予備（あとで）
 
-- Vercel Cron（1日1回）は、手順3のデプロイで自動的に有効になります（`/api/keepalive`）
 - 外部の無料定期実行サービス（cron-job.org など）にアカウントを作り、`<公開URL>/api/keepalive` を週1回以上呼ぶ設定をします（詳細は実装後に案内します）
 - GitHub Actions の予備（`.github/workflows/keepalive.yml`）を使う場合は、リポジトリの Settings → Secrets に `SUPABASE_URL` と `SUPABASE_ANON_KEY` を登録します
 

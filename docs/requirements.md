@@ -1,4 +1,4 @@
-# はなだ便 要件定義（ドラフト v0.6）
+# はなだ便 要件定義（ドラフト v0.7）
 
 更新日: 2026-12-22
 
@@ -91,18 +91,18 @@ IRIAM配信者が企画でガチャを行い、景品をリスナーへ配布す
 ### 5.1 採用する構成
 | 層 | 採用 | 理由 |
 |---|---|---|
-| ホスティング | **Vercel Hobby** | `https://hanadabin.vercel.app/` のようにパスのないシンプルなURL。`/r/<トークン>` のような通常のURLが使える。1日1回のCronも使え、休眠対策に使える |
-| フロント | **Vite + TypeScript（フレームワークなし）** | 既存ツールの「素のHTML/JS」の感覚を保ちつつ、Supabaseのライブラリを使え、Vercelへ自動デプロイできる |
+| ホスティング | **GitHub Pages**（`https://nahanada.github.io/hanadabin/`） | 追加のアカウントが不要（既存サイトと同じ）。公開リポジトリなら無料。商用不可などの制約なし |
+| フロント | **Vite + TypeScript（フレームワークなし）** | 既存ツールの「素のHTML/JS」の感覚を保ちつつ、Supabaseのライブラリを使える。`main` へのpushで自動デプロイ（GitHub Actions） |
 | DB・認証・リアルタイム | **Supabase 無料プラン** | カード不要。Google認証、リアルタイム通知、サーバー側抽選（DB関数）が1つで揃う |
 | ファイル保管 | **Supabase Storage（1GB）＋ 制作者のGoogle Drive（15GB・裏の保存先）** | 5.3参照 |
-| 定期実行 | Vercel Cron、GitHub Actions、外部の無料定期実行サービス | 6章参照 |
+| 定期実行 | GitHub Actions（週1回）＋ 外部の無料定期実行サービス | 6章参照 |
 
-静的ファイルのみなので、Vercelの条件が合わない場合は同じ内容をGitHub PagesやCloudflare Pagesへ移せる（その場合URLは `/r/…` ではなく `#/r/…` の形にする）。
+- リスナー用URLは `https://nahanada.github.io/hanadabin/#/r/<トークン>` の形（GitHub Pagesはパスごとの切り替えに非対応のためハッシュを使う）
 
-### 5.2 Vercelの無料プランについて
-- Hobbyプランは**非商用の個人利用**が条件。カード登録は不要。
-- 公式には「商用」の細かい定義が見当たらない。今回は非商用の企画配布なので使える想定。配信者の収益と結びつけた運用をする場合はグレーになり得る。
-- Vercel以外（GitHub Pages、Cloudflare Pages）なら、この条件はない。移行は容易なので、将来の変更にも備えられる。
+### 5.2 ホスティング選定の経緯
+- 当初はVercelを採用予定だったが、ログイン時に電話番号の認証を求められ、既に別アカウントで使用済みの番号のため登録できなかった。そのためGitHub Pagesに変更した。
+- Vercel Hobbyは非商用が条件で「商用」の定義も不明確だったため、条件のないGitHub Pagesのほうが安心でもある。
+- 将来URLをよりシンプルにしたい場合は、Cloudflare Pages（無料・カード不要、`hanadabin.pages.dev` 形式でパスのURLが使える）へ同じビルドを移せる。
 
 ### 5.3 保存容量の拡大方針
 
@@ -167,9 +167,9 @@ IRIAM配信者が企画でガチャを行い、景品をリスナーへ配布す
 
 Supabase無料プランは1週間ほど利用がないと自動で一時停止される。次の多重対策を入れる。
 
-1. **Vercel Cron（1日1回）** がSupabaseへ軽い問い合わせを送る
-2. **GitHub Actions（週1回）** からも同じ問い合わせを送る。GitHubは60日間リポジトリに動きがないと定期実行を止めるため、その回避策も入れる
-3. **外部の無料定期実行サービス（cron-job.orgなど）** から同じ問い合わせを送る（予備）
+1. **GitHub Actions（週1回）** がSupabaseへ軽い問い合わせを送る（`.github/workflows/keepalive.yml`）。GitHubは60日間リポジトリに動きがないと定期実行を止めるため、**開発で定期的にpushする**か、停止した場合は手動で再有効化する
+2. **外部の無料定期実行サービス（cron-job.orgなど）** から、Supabaseの `keepalive` 関数（`POST /rest/v1/rpc/keepalive`、apikeyヘッダー付き）を週1回以上呼ぶ（予備）
+3. （欠番）
 4. それでも停止したら、Supabaseから警告メールが届くので、制作者がダッシュボードから復旧する（復旧可能な期間は資料により90日と1年で食い違うため、ダッシュボードで確認）
 5. 企画の都度、バックアップ（A-15）を取る
 
@@ -220,8 +220,8 @@ Supabase無料プランは1週間ほど利用がないと自動で一時停止�
 - ログイン: Google基本＋メールのリンク認証を予備。配信者は自分で登録できる
 - 新規登録は閉じない（配信者ごとの保存容量上限で保護）
 - 上限に達した景品: 残りの景品へ按分
-- ホスティング: Vercel / フロント: Vite + TypeScript（フレームワークなし）
-- 休眠対策: Vercel Cron・GitHub Actions・外部の定期実行サービスの併用
+- ホスティング: GitHub Pages（Vercelは電話番号認証で登録できず変更） / フロント: Vite + TypeScript（フレームワークなし）
+- 休眠対策: GitHub Actions・外部の定期実行サービスの併用
 - 排出率の公開切替あり、景品流用あり、期限なし、演出なし、DMはDiscord/X
 - Google Cloud: `hanadanahanada@gmail.com` で1つのプロジェクトを作り、ログイン用とDrive連携用のOAuthクライアントを同じプロジェクトに置く
 - 景品は画像が中心、たまに音声。1回の企画は数十〜300点。動画は基本なし
@@ -233,6 +233,6 @@ Supabase無料プランは1週間ほど利用がないと自動で一時停止�
 ## 13. 次のステップ
 1. Supabaseプロジェクトの作成（制作者の操作。カード不要）
 2. Google Cloudプロジェクト作成とOAuthクライアント発行（`hanadanahanada@gmail.com`）
-3. Vercelプロジェクトの作成とGitHubリポジトリ（`nahanada`）の連携
+3. GitHubリポジトリ（`nahanada/hanadabin`）の作成とGitHub Pagesでの公開
 4. データベース設計（テーブル・RLS・抽選用のDB関数）
 5. MVPの実装（A-01〜A-12、L-01〜L-05）
