@@ -15,7 +15,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 export function header(extra?: Node): HTMLElement {
   const h = el('header', { class: 'site' });
   h.append(
-    el('img', { attrs: { src: '/icon.jpg', alt: '' } }),
+    el('img', { attrs: { src: `${import.meta.env.BASE_URL}icon.jpg`, alt: '' } }),
     el('h1', { text: 'はなだ便' }),
     el('span', { class: 'spacer' }),
   );
