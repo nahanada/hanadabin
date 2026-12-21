@@ -12,12 +12,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function header(extra?: Node): HTMLElement {
-  const h = el('header', { class: 'site' });
-  h.append(
-    el('h1', { text: 'はなだ便' }),
-    el('span', { class: 'spacer' }),
-  );
-  if (extra) h.append(extra);
+// 既存ツール（はなだガチャツール）と同じ構成: 中央揃えのタイトル + 下に切り替えメニュー
+export function header(menu?: Node): HTMLElement {
+  const h = el('header', { class: 'site' }, el('div', { class: 'header-top' }, el('h1', { class: 'title', text: 'はなだ便' })));
+  if (menu) h.append(menu);
   return h;
 }

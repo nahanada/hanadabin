@@ -79,19 +79,21 @@ export async function renderAdmin(root: HTMLElement): Promise<void> {
   }
 
   uid = data.session.user.id;
-  const out = el('button', { class: 'btn ghost', text: 'ログアウト' });
-  out.addEventListener('click', async () => { await supabase.auth.signOut(); location.reload(); });
-
-  const nav = el('nav', { class: 'tabs' });
+  const nav = el('nav', { class: 'tabs', attrs: { 'aria-label': 'ページ切り替え' } });
+  const inner = el('div', { class: 'inner' });
+  nav.append(inner);
   const labels: [Tab, string][] = [['gachas', 'ガチャ'], ['listeners', 'リスナー名簿'], ['history', '履歴']];
   body = el('main');
-  const refreshNav = () => nav.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', labels[i][0] === tab));
+  const refreshNav = () => nav.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i < labels.length && labels[i][0] === tab));
   labels.forEach(([key, text]) => {
     const b = el('button', { text, attrs: { type: 'button' } });
     b.addEventListener('click', () => { tab = key; gachaId = null; refreshNav(); void show(); });
-    nav.append(b);
+    inner.append(b);
   });
-  root.replaceChildren(header(out), nav, body);
+  const out = el('button', { text: 'ログアウト', attrs: { type: 'button' } });
+  out.addEventListener('click', async () => { await supabase.auth.signOut(); location.reload(); });
+  inner.append(out);
+  root.replaceChildren(header(nav), body);
   refreshNav();
   await show();
 }
