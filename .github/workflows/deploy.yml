@@ -1,0 +1,44 @@
+name: deploy
+# main への push で GitHub Pages へ公開する。
+# VITE_ の値は公開前提（Supabase の publishable キー。権限は RLS で制限）。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://rwflhvevqtiabsqrithx.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_lTAGYKmvijf9TbTw3UR9YQ_ui7dIIxG
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,71 @@
+:root {
+  --main: #2792c3;
+  --main-dark: #1e7aa5;
+  --bg: #f4f7f9;
+  --text: #333;
+  --border: #d9e2e8;
+  --c-UR: #e0503f;
+  --c-SSR: #f0a020;
+  --c-SR: #9b59b6;
+  --c-R: #2792c3;
+  --c-N: #95a5a6;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  line-height: 1.6;
+}
+
+header.site {
+  background: var(--main);
+  color: #fff;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header.site img { width: 36px; height: 36px; border-radius: 50%; background: #fff; }
+header.site h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.05em; }
+header.site .spacer { flex: 1; }
+
+nav.tabs { background: var(--main-dark); display: flex; }
+nav.tabs button {
+  flex: 1; padding: 10px; border: 0; background: none; color: #fff;
+  font: inherit; cursor: pointer; border-bottom: 3px solid transparent;
+}
+nav.tabs button.active { border-bottom-color: #fff; font-weight: bold; }
+
+main { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+.card {
+  background: #fff; border: 1px solid var(--border); border-radius: 10px;
+  padding: 16px; margin-bottom: 16px;
+}
+
+button.btn {
+  background: var(--main); color: #fff; border: 0; border-radius: 6px;
+  padding: 8px 16px; font: inherit; cursor: pointer;
+}
+button.btn:hover { background: var(--main-dark); }
+button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(--main); }
+
+.muted { color: #777; font-size: 0.9rem; }
+.error { color: var(--c-UR); }
+
+.prize { display: flex; gap: 12px; align-items: center; border-left: 6px solid var(--c-N); }
+.prize.UR { border-left-color: var(--c-UR); }
+.prize.SSR { border-left-color: var(--c-SSR); }
+.prize.SR { border-left-color: var(--c-SR); }
+.prize.R { border-left-color: var(--c-R); }
+.prize img.thumb { max-width: 160px; max-height: 160px; border-radius: 6px; }
+.prize .rarity { font-weight: bold; }
+.prize .rarity.UR { color: var(--c-UR); }
+.prize .rarity.SSR { color: var(--c-SSR); }
+.prize .rarity.SR { color: var(--c-SR); }
+.prize .rarity.R { color: var(--c-R); }
+.prize .rarity.N { color: var(--c-N); }
