@@ -13,8 +13,10 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 // 既存ツール（はなだガチャツール）と同じ構成: 中央揃えのタイトル + 下に切り替えメニュー
-export function header(menu?: Node): HTMLElement {
-  const h = el('header', { class: 'site' }, el('div', { class: 'header-top' }, el('h1', { class: 'title', text: 'はなだ便' })));
+export function header(menu?: Node, action?: Node): HTMLElement {
+  const top = el('div', { class: 'header-top' }, el('h1', { class: 'title', text: 'はなだ便' }));
+  if (action) top.append(action);
+  const h = el('header', { class: 'site' }, top);
   if (menu) h.append(menu);
   return h;
 }

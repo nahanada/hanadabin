@@ -25,7 +25,13 @@ header.site {
   background: var(--main); color: #fff; position: sticky; top: 0; z-index: 10;
   text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
-header.site .header-top { padding: 10px 15px; }
+header.site .header-top { padding: 10px 15px; position: relative; }
+header.site .logout {
+  position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  background: #fff; color: var(--main); border: 0; border-radius: 6px; padding: 4px 10px;
+  font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+header.site .logout:hover { background: #e8f3f9; }
 header.site .title { margin: 0; font-size: 1.5rem; line-height: 1.5; font-weight: bold; }
 
 nav.tabs { background: #1f7fae; }

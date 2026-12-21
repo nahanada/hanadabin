@@ -90,10 +90,9 @@ export async function renderAdmin(root: HTMLElement): Promise<void> {
     b.addEventListener('click', () => { tab = key; gachaId = null; refreshNav(); void show(); });
     inner.append(b);
   });
-  const out = el('button', { text: 'ログアウト', attrs: { type: 'button' } });
+  const out = el('button', { class: 'logout', text: 'ログアウト', attrs: { type: 'button' } });
   out.addEventListener('click', async () => { await supabase.auth.signOut(); location.reload(); });
-  inner.append(out);
-  root.replaceChildren(header(nav), body);
+  root.replaceChildren(header(nav, out), body);
   refreshNav();
   await show();
 }
