@@ -295,7 +295,7 @@ export async function showGacha(
   const addBar = el('div', { class: 'addBar' },
     el('span', { class: 'muted', text: '追加するレア度' }),
     rarityChips(newRarity, (r) => { newRarity = r; }),
-    btn('文字のみ', () => { textForm.hidden = !textForm.hidden; if (!textForm.hidden) tName.focus(); }, 'ghost'));
+    btn('文字のみ', () => { textForm.hidden = !textForm.hidden; if (!textForm.hidden) tName.focus(); }));
 
   // ── 過去の景品から ──
   const picked = new Set<string>();
@@ -391,8 +391,7 @@ export async function showGacha(
   const memo = el('textarea', { attrs: { rows: '2', placeholder: 'メモ（自分用）', 'aria-label': 'メモ' } });
   memo.value = gacha.description;
   memo.addEventListener('change', () => void saveGacha({ description: memo.value.slice(0, 1000) }));
-  const more = el('details', { class: 'card' },
-    el('summary', { text: 'メモ・終了・削除' }),
+  const more = el('div', { class: 'card' },
     memo,
     el('div', { class: 'row' },
       btn(gacha.status === 'active' ? 'ガチャを終了' : '再開する', async () => {
@@ -408,6 +407,13 @@ export async function showGacha(
       }, 'danger')),
     await usageLine());
 
+  const sortByRarity = btn('レア順で並べ替え', async () => {
+    // 同じレア度の中では、今の順番を保つ
+    const sorted = [...prizes].sort((a, b) => RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity));
+    grid.append(...sorted.map((pz) => cards.get(pz.id)!));
+    await saveOrder();
+  }, 'ghost');
+
   // ── 組み立て ──
   grid.append(...prizes.map(card));
   refresh();
@@ -415,7 +421,7 @@ export async function showGacha(
 
   const view = el('div', { class: 'gachaView' },
     head, drawBox,
-    el('div', { class: 'card' }, count, addBar, textForm, drop, picker, grid),
+    el('div', { class: 'card' }, el('div', { class: 'cardHead' }, count, sortByRarity), addBar, textForm, drop, picker, grid),
     library.length ? libBox : '',
     more);
 
