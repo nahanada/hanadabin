@@ -76,21 +76,93 @@ button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(-
 .prize .rarity.N { color: var(--c-N); }
 
 /* 管理画面 */
-.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 8px 0; }
-.field { display: flex; flex-direction: column; font-size: 0.85rem; }
-.check { display: block; margin: 4px 0; }
+[hidden] { display: none !important; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 input[type=text], input[type=number], select, textarea {
-  font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff;
+  font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #fff; min-width: 0;
 }
 textarea { width: 100%; }
-input.num { width: 90px; }
 .row input[type=text] { flex: 1; min-width: 140px; }
-.scroll { max-height: 320px; overflow: auto; margin: 8px 0; }
-.prizeRow { display: flex; gap: 12px; align-items: center; border-left: 6px solid var(--c-N); padding: 8px 0 8px 10px; border-bottom: 1px solid var(--border); }
-.prizeRow.UR { border-left-color: var(--c-UR); } .prizeRow.SSR { border-left-color: var(--c-SSR); }
-.prizeRow.SR { border-left-color: var(--c-SR); } .prizeRow.R { border-left-color: var(--c-R); }
-.prizeRow .prizeFields { flex: 1; }
-.prizeRow img.mini { width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
-.prizeRow .kind { width: 64px; text-align: center; color: #777; }
+h2 { font-size: 1.05rem; margin: 0 0 8px; }
+button.btn.danger { background: #fff; color: var(--c-UR); border: 1px solid var(--c-UR); }
+button.btn:disabled { opacity: 0.6; cursor: default; }
+.scroll { max-height: 480px; overflow: auto; margin: 8px 0; }
 table.history { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 table.history th, table.history td { border-bottom: 1px solid var(--border); padding: 6px; text-align: left; }
+summary { cursor: pointer; font-weight: bold; }
+
+.gachaItem {
+  display: flex; justify-content: space-between; width: 100%; padding: 12px 4px; font: inherit; color: inherit;
+  background: none; border: 0; border-bottom: 1px solid var(--border); cursor: pointer; text-align: left;
+}
+.gachaItem:last-child { border-bottom: 0; }
+.gachaItem:hover { background: var(--bg); }
+
+.gachaHead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.gachaHead input.title-input { flex: 1; min-width: 160px; font-size: 1.25rem; font-weight: bold; }
+
+.switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.9rem; position: relative; }
+.switch input { position: absolute; opacity: 0; }
+.switch .knob { width: 34px; height: 20px; border-radius: 10px; background: #bcc6cc; position: relative; }
+.switch .knob::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #fff; top: 2px; left: 2px; transition: left 0.15s; }
+.switch input:checked + .knob { background: var(--main); }
+.switch input:checked + .knob::after { left: 16px; }
+.switch input:focus-visible + .knob { outline: 2px solid var(--main-dark); outline-offset: 2px; }
+
+.drawRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.drawRow select { flex: 1; min-width: 160px; }
+.drawRow input[type=text] { width: 160px; }
+.drawRow input.times { width: 64px; }
+button.btn.big { font-size: 1.15rem; font-weight: bold; padding: 8px 36px; }
+.resultHead { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 8px; gap: 8px; }
+.tag { display: inline-block; margin: 0 6px 6px 0; padding: 4px 10px; border-radius: 6px; color: #fff; font-size: 0.9rem; background: var(--c-N); }
+.tag.UR { background: var(--c-UR); } .tag.SSR { background: var(--c-SSR); } .tag.SR { background: var(--c-SR); } .tag.R { background: var(--c-R); }
+
+.chips { display: inline-flex; gap: 3px; }
+.chip {
+  --c: var(--main); font: inherit; font-size: 0.75rem; font-weight: bold; padding: 3px 6px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 5px; background: #fff; color: #777;
+}
+.chip.UR { --c: var(--c-UR); } .chip.SSR { --c: var(--c-SSR); } .chip.SR { --c: var(--c-SR); } .chip.R { --c: var(--c-R); } .chip.N { --c: var(--c-N); }
+.chip:hover { border-color: var(--c); color: var(--c); }
+.chip.on { background: var(--c); border-color: var(--c); color: #fff; }
+
+.addBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+.addBar .btn { margin-left: auto; }
+.addBar .chip { font-size: 0.9rem; padding: 4px 10px; }
+.textForm { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; align-items: flex-start; }
+.textForm input { width: 100%; }
+.drop {
+  width: 100%; padding: 24px; font: inherit; color: var(--main-dark); background: #f0f8fc; cursor: pointer;
+  border: 2px dashed var(--main); border-radius: 10px; margin-bottom: 12px;
+}
+.drop:hover, .drop.over { background: #dcf0fa; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.pz {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: #fff;
+  border: 1px solid var(--border); border-top: 5px solid var(--c-N); border-radius: 8px;
+}
+.pz.UR { border-top-color: var(--c-UR); } .pz.SSR { border-top-color: var(--c-SSR); } .pz.SR { border-top-color: var(--c-SR); } .pz.R { border-top-color: var(--c-R); }
+.pz.moving { opacity: 0.4; }
+.pz .thumb { position: relative; height: 120px; display: flex; align-items: center; justify-content: center; background: var(--bg); border-radius: 6px; cursor: grab; overflow: hidden; }
+.pz .thumb img { width: 100%; height: 100%; object-fit: contain; }
+.pz .thumb .icon { font-size: 2.5rem; }
+.pz .grip { position: absolute; left: 4px; top: 2px; color: #888; }
+.pz button.x { position: absolute; right: 4px; top: 4px; z-index: 1; width: 26px; height: 26px; padding: 0; line-height: 1; background: rgba(255,255,255,0.9); color: #666; border: 1px solid var(--border); border-radius: 50%; }
+.pz button.x:hover { color: #fff; background: var(--c-UR); }
+.pz .line { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.stepper { display: inline-flex; }
+.stepper .btn { padding: 0 10px; background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.stepper .btn:hover { background: var(--border); }
+.stepper input { width: 52px; text-align: center; border-radius: 0; padding: 2px; }
+.pz .limit { white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; font-size: 0.8rem; color: #666; }
+.pz .limit input { width: 44px; padding: 2px 4px; }
+.chip.special { --c: var(--main-dark); white-space: nowrap; }
+
+.libGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin: 10px 0; max-height: 320px; overflow: auto; }
+.libItem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; font: inherit; font-size: 0.8rem; background: #fff; border: 2px solid var(--border); border-radius: 8px; cursor: pointer; overflow: hidden; }
+.libItem img { width: 100%; height: 70px; object-fit: contain; }
+.libItem .icon { font-size: 2rem; height: 70px; line-height: 70px; }
+.libItem.on { border-color: var(--main); background: #dcf0fa; }
+details.card > .btn, details.card > textarea { margin-top: 8px; }
