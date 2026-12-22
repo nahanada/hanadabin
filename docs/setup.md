@@ -21,6 +21,8 @@
 
 私に教えてほしいこと: SQLの実行結果（成功／エラー文）、Project URL、anon キー
 
+追加のSQL: 作り直す場合は `supabase/migrations/` のSQLを番号順（0001〜0004）にすべて実行します（権限、確率設定、保存上限800MB）。
+
 ## 2. Google Cloud（Googleログイン）
 
 アカウントは `hanadanahanada@gmail.com` を使います。
@@ -59,7 +61,7 @@ Vercelは電話番号認証で登録できなかったため、GitHub Pagesで�
 
 ## 4. 休眠対策の予備（あとで）
 
-- 外部の無料定期実行サービス（cron-job.org など）にアカウントを作り、`<公開URL>/api/keepalive` を週1回以上呼ぶ設定をします（詳細は実装後に案内します）
+- 外部の無料定期実行サービス（cron-job.org など）にアカウントを作り、Supabaseの `<Project URL>/rest/v1/rpc/keepalive`（POST、`apikey` ヘッダーにpublishableキー）を週1回以上呼ぶ設定をします
 - GitHub Actions の予備（`.github/workflows/keepalive.yml`）を使う場合は、リポジトリの Settings → Secrets に `SUPABASE_URL` と `SUPABASE_ANON_KEY` を登録します
 
 ## 5. 手元で動かす場合（任意）
