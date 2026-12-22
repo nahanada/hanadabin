@@ -1,10 +1,14 @@
 name: keepalive
-# Supabase無料プランの一時停止を避けるため、週1回だけ軽い問い合わせを送る（予備）。
-# 必要なシークレット: SUPABASE_URL, SUPABASE_ANON_KEY（Settings > Secrets and variables > Actions）
+# Supabase無料プランは約1週間使わないと一時停止するため、週2回、軽い問い合わせを送る。
+# URL と publishable キーは公開前提の値（deploy.yml と同じ）。
 on:
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '17 3 * * 1,4'
   workflow_dispatch:
+  # このファイルを変えたときは、すぐ1回実行して動作を確かめる
+  push:
+    branches: [main]
+    paths: ['.github/workflows/keepalive.yml']
 
 jobs:
   ping:
@@ -12,9 +16,8 @@ jobs:
     steps:
       - name: Ping Supabase
         env:
-          URL: ${{ secrets.SUPABASE_URL }}
-          KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          URL: https://rwflhvevqtiabsqrithx.supabase.co
+          KEY: sb_publishable_lTAGYKmvijf9TbTw3UR9YQ_ui7dIIxG
         run: |
           curl --fail --silent --show-error -X POST "$URL/rest/v1/rpc/keepalive" \
-            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
-            -H "Content-Type: application/json" -d '{}'
+            -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'

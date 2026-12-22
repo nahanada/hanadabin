@@ -62,7 +62,7 @@ Vercelは電話番号認証で登録できなかったため、GitHub Pagesで�
 ## 4. 休眠対策の予備（あとで）
 
 - 外部の無料定期実行サービス（cron-job.org など）にアカウントを作り、Supabaseの `<Project URL>/rest/v1/rpc/keepalive`（POST、`apikey` ヘッダーにpublishableキー）を週1回以上呼ぶ設定をします
-- GitHub Actions の予備（`.github/workflows/keepalive.yml`）を使う場合は、リポジトリの Settings → Secrets に `SUPABASE_URL` と `SUPABASE_ANON_KEY` を登録します
+- GitHub Actions（`.github/workflows/keepalive.yml`）で週2回実行しています（設定済み）。GitHubは60日間リポジトリに動きがないと定期実行を止めるため、止まった場合はActionsの画面で再有効化します
 
 ## 5. 手元で動かす場合（任意）
 
