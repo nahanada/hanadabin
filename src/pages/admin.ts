@@ -176,32 +176,46 @@ async function showGachaList(): Promise<void> {
 // ───────── 履歴 ─────────
 
 async function showHistory(): Promise<void> {
-  const { data, error } = await supabase.from('draws')
-    .select('drawn_at,claimed_at,listeners(name),gachas(title),prizes(name,rarity)')
-    .order('drawn_at', { ascending: false }).limit(1000);
-  if (error) throw error;
+  const [g, l] = await Promise.all([
+    supabase.from('gachas').select('id,title').order('created_at', { ascending: false }),
+    supabase.from('listeners').select('id,name,memo').order('name'),
+  ]);
+  if (g.error) throw g.error;
+  if (l.error) throw l.error;
+
+  const select = (label: string, options: [string, string][]) => el('select', { attrs: { 'aria-label': label } },
+    el('option', { text: `${label}：すべて`, attrs: { value: '' } }),
+    ...options.map(([value, text]) => el('option', { text, attrs: { value } })));
+  const gachaSel = select('ガチャ', (g.data ?? []).map((x) => [x.id, x.title]));
+  const listenerSel = select('リスナー', (l.data ?? []).map((x) => [x.id, x.memo ? `${x.name}（${x.memo}）` : x.name]));
+
   type Row = { drawn_at: string; claimed_at: string | null; listeners: { name: string } | null; gachas: { title: string } | null; prizes: { name: string; rarity: string } | null };
-  const rows = (data ?? []) as unknown as Row[];
-  const fmt = (s: string | null) => (s ? new Date(s).toLocaleString('ja-JP') : '');
+  const fmt = (s: string) => new Date(s).toLocaleString('ja-JP');
+  const heading = el('h2');
+  const result = el('div');
+  let latest = 0;
 
-  const csv = btn('CSVで保存', () => {
-    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
-    const lines = [['日時', 'ガチャ', 'リスナー', 'レア度', '景品', '受け取り'].join(',')].concat(rows.map((r) =>
-      [fmt(r.drawn_at), r.gachas?.title ?? '', r.listeners?.name ?? '', r.prizes?.rarity ?? '', r.prizes?.name ?? '', fmt(r.claimed_at)].map(esc).join(',')));
-    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv' });
-    const a = el('a', { attrs: { href: URL.createObjectURL(blob), download: 'hanadabin-history.csv' } });
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }, 'ghost');
+  const load = async () => {
+    const request = ++latest;
+    let query = supabase.from('draws').select('drawn_at,claimed_at,listeners(name),gachas(title),prizes(name,rarity)');
+    if (gachaSel.value) query = query.eq('gacha_id', gachaSel.value);
+    if (listenerSel.value) query = query.eq('listener_id', listenerSel.value);
+    const { data, error } = await query.order('drawn_at', { ascending: false }).limit(1000);
+    if (request !== latest) return; // 後から選び直した結果を優先する
+    if (error) return fail('読み込み', error);
+    const rows = (data ?? []) as unknown as Row[];
+    heading.textContent = `履歴 ${rows.length}`;
+    const table = el('table', { class: 'history' },
+      el('thead', {}, el('tr', {}, ...['日時', 'ガチャ', 'リスナー', '景品', '受け取り'].map((t) => el('th', { text: t })))),
+      el('tbody', {}, ...rows.map((r) => el('tr', {},
+        el('td', { text: fmt(r.drawn_at) }), el('td', { text: r.gachas?.title ?? '' }), el('td', { text: r.listeners?.name ?? '' }),
+        el('td', {}, el('span', { class: `tag ${r.prizes?.rarity ?? 'N'}`, text: r.prizes?.rarity ?? '' }), r.prizes?.name ?? ''),
+        el('td', { text: r.claimed_at ? '済' : '' })))));
+    result.replaceChildren(rows.length ? el('div', { class: 'scroll' }, table) : el('p', { class: 'muted', text: '該当なし' }));
+  };
+  gachaSel.addEventListener('change', () => void load());
+  listenerSel.addEventListener('change', () => void load());
 
-  const table = el('table', { class: 'history' },
-    el('thead', {}, el('tr', {}, ...['日時', 'ガチャ', 'リスナー', '景品', '受け取り'].map((t) => el('th', { text: t })))),
-    el('tbody', {}, ...rows.map((r) => el('tr', {},
-      el('td', { text: fmt(r.drawn_at) }), el('td', { text: r.gachas?.title ?? '' }), el('td', { text: r.listeners?.name ?? '' }),
-      el('td', { text: `${r.prizes?.rarity ?? ''} ${r.prizes?.name ?? ''}` }), el('td', { text: r.claimed_at ? '済' : '' })))));
-
-  body.replaceChildren(el('div', { class: 'card' },
-    el('h2', { text: `履歴 ${rows.length}` }),
-    el('div', {}, csv),
-    rows.length ? el('div', { class: 'scroll' }, table) : el('p', { class: 'muted', text: 'まだ抽選していません。' })));
+  body.replaceChildren(el('div', { class: 'card' }, heading, el('div', { class: 'row' }, gachaSel, listenerSel), result));
+  await load();
 }

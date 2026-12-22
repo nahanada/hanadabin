@@ -11,3 +11,8 @@ export const supabase = createClient(url ?? 'http://localhost', key ?? 'anon');
 export function publicFileUrl(path: string): string {
   return supabase.storage.from('prizes').getPublicUrl(path).data.publicUrl;
 }
+
+// 別ドメインのファイルは <a download> が効かないので、サーバー側に添付ファイルとして返してもらう
+export function downloadUrl(path: string, fileName: string): string {
+  return supabase.storage.from('prizes').getPublicUrl(path, { download: fileName }).data.publicUrl;
+}

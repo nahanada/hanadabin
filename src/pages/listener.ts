@@ -1,5 +1,6 @@
 import { el, header } from '../lib/dom';
-import { publicFileUrl, supabase } from '../lib/supabase';
+import { downloadUrl, publicFileUrl, supabase } from '../lib/supabase';
+import { extOf } from '../lib/image';
 
 type Prize = {
   id: string; kind: 'image' | 'audio' | 'video' | 'text'; name: string; rarity: string;
@@ -12,28 +13,32 @@ type Draw = {
 type Rate = { gacha_id: string; prizes: { name: string; rarity: string; percent: number }[] };
 type View = { listener: { name: string }; draws: Draw[]; rates: Rate[] } | null;
 
+const badge = (rarity: string) => el('span', { class: 'badge', text: rarity });
+
 function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
   const p = d.prize;
-  const card = el('div', { class: 'card prize' });
-  const body = el('div');
-  const url = p.file_path ? (p.source === 'storage' ? publicFileUrl(p.file_path) : p.file_path) : null;
+  const card = el('article', { class: `prize ${p.rarity}` });
+  const info = el('div', { class: 'info' });
+  const stored = p.source === 'storage';
+  const url = p.file_path ? (stored ? publicFileUrl(p.file_path) : p.file_path) : null;
 
   if (p.kind === 'image' && url) {
-    card.append(el('img', { class: 'thumb', attrs: { src: url, alt: p.name, loading: 'lazy' } }));
+    card.append(el('a', { class: 'media', attrs: { href: url, target: '_blank', rel: 'noopener' } },
+      el('img', { attrs: { src: url, alt: p.name, loading: 'lazy' } })));
   }
-  body.append(
-    el('div', { class: 'rarity', text: p.rarity }),
-    el('div', { text: p.name }),
-    el('div', { class: 'muted', text: `${d.gacha.title} ・ ${new Date(d.drawn_at).toLocaleString('ja-JP')}` }),
-  );
-  if (p.kind === 'audio' && url) body.append(el('audio', { attrs: { src: url, controls: '' } }));
-  if (p.kind === 'video' && url) body.append(el('video', { attrs: { src: url, controls: '', width: '280' } }));
-  if (p.kind === 'text' && p.text_body) body.append(el('pre', { text: p.text_body }));
-  if (url) {
-    body.append(el('a', { text: '保存・ダウンロード', attrs: { href: url, download: p.name, target: '_blank', rel: 'noopener' } }));
+  if (p.kind === 'video' && url) card.append(el('div', { class: 'media' }, el('video', { attrs: { src: url, controls: '' } })));
+
+  info.append(el('div', { class: 'prizeName' }, badge(p.rarity), el('span', { text: p.name })));
+  if (p.kind === 'audio' && url) info.append(el('audio', { attrs: { src: url, controls: '', preload: 'metadata' } }));
+  if (p.kind === 'text' && p.text_body) info.append(el('pre', { text: p.text_body }));
+
+  const actions = el('div', { class: 'actions' });
+  if (url && p.file_path) {
+    const href = stored ? downloadUrl(p.file_path, `${p.name.replace(/[\\/:*?"<>|]/g, '_')}.${extOf(p.file_path)}`) : url;
+    actions.append(el('a', { class: 'btn', text: '保存', attrs: { href, rel: 'noopener' } }));
   }
   if (d.claimed_at) {
-    body.append(el('div', { class: 'muted', text: '受け取り済み' }));
+    actions.append(el('div', { class: 'muted claimed', text: '受け取り済み' }));
   } else {
     const b = el('button', { class: 'btn ghost', text: '受け取り済みにする', attrs: { type: 'button' } });
     b.addEventListener('click', async () => {
@@ -41,33 +46,48 @@ function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
       await supabase.rpc('mark_claimed', { p_token: token, p_draw_id: d.id });
       reload();
     });
-    body.append(b);
+    actions.append(b);
   }
-  card.append(body);
+  info.append(actions);
+  card.append(info);
   return card;
 }
 
 export async function renderListener(root: HTMLElement, token: string): Promise<void> {
   const list = el('div');
   const status = el('p', { class: 'muted', text: '読み込み中…' });
-  root.replaceChildren(header(), el('main', {}, status, list));
+  const heading = el('div', { class: 'receiveHead' }, status);
+  root.replaceChildren(header(), el('main', {}, heading, list));
 
   let timer: number | undefined;
+  let shown = '';
   const load = async () => {
     const { data, error } = await supabase.rpc('get_listener_view', { p_token: token });
     if (error) { status.textContent = '読み込みに失敗しました。時間をおいて開き直してください。'; status.className = 'error'; return; }
     const view = data as View;
     if (!view) { status.textContent = 'このURLは無効です。配信者にご確認ください。'; status.className = 'error'; clearInterval(timer); return; }
-    status.textContent = view.draws.length
-      ? `${view.listener.name} さんの景品（${view.draws.length}件）`
-      : `${view.listener.name} さん、まだ景品はありません。配信者がガチャを引くと、ここに表示されます。`;
-    status.className = view.draws.length ? '' : 'muted';
-    const rateCards = view.rates.map((r) => {
-      const title = view.draws.find((d) => d.gacha.id === r.gacha_id)?.gacha.title ?? '';
-      return el('div', { class: 'card' }, el('h3', { text: `${title} の排出率` }),
-        ...r.prizes.map((x) => el('div', { text: `${x.rarity} ${x.name}：${x.percent}%` })));
-    });
-    list.replaceChildren(...view.draws.map((d) => prizeCard(d, token, () => void load())), ...rateCards);
+    // 変化がなければ作り直さない（再生中の音声が止まらないように）
+    const next = JSON.stringify(view);
+    if (next === shown) return;
+    shown = next;
+
+    status.textContent = view.draws.length ? `${view.draws.length}件` : 'まだ景品はありません。';
+    status.className = 'muted';
+    heading.replaceChildren(el('h2', { text: `${view.listener.name} さんの景品` }), status);
+
+    const groups = new Map<string, Draw[]>();
+    for (const d of view.draws) groups.set(d.gacha.id, [...(groups.get(d.gacha.id) ?? []), d]);
+
+    list.replaceChildren(...[...groups].map(([gachaId, draws]) => {
+      const rate = view.rates.find((r) => r.gacha_id === gachaId);
+      return el('section', {},
+        el('div', { class: 'groupHead' },
+          el('h3', { text: draws[0].gacha.title }),
+          el('span', { class: 'muted', text: new Date(draws[0].drawn_at).toLocaleDateString('ja-JP') })),
+        el('div', { class: 'prizeGrid' }, ...draws.map((d) => prizeCard(d, token, () => void load()))),
+        rate ? el('details', { class: 'card rateList' }, el('summary', { text: '排出率' }),
+          ...rate.prizes.map((x) => el('div', { class: x.rarity }, badge(x.rarity), el('span', { text: x.name }), el('span', { text: `${x.percent}%` })))) : '');
+    }));
   };
 
   await load();

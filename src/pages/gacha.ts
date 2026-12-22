@@ -3,9 +3,10 @@ import { listenerUrl } from '../lib/url';
 import { publicFileUrl, supabase } from '../lib/supabase';
 import { extOf, prepareImage } from '../lib/image';
 import { btn, copy, fail, textInput } from '../lib/ui';
+import { openRates, type Rates } from './rates';
 
 type Listener = { id: string; name: string; memo: string; access_token: string };
-type Gacha = { id: string; title: string; description: string; show_rates: boolean; status: 'active' | 'closed' };
+type Gacha = { id: string; title: string; description: string; show_rates: boolean; rates: Rates; status: 'active' | 'closed' };
 type Kind = 'image' | 'audio' | 'video' | 'text';
 type Prize = {
   id: string; gacha_id: string; kind: Kind; name: string; rarity: string;
@@ -28,7 +29,7 @@ function rarityChips(value: string, onPick: (r: string) => void): HTMLElement {
     b.setAttribute('aria-pressed', String(b.textContent === v));
   });
   for (const r of RARITIES) {
-    const b = el('button', { class: 'chip', text: r, attrs: { type: 'button' } });
+    const b = el('button', { class: `chip ${r}`, text: r, attrs: { type: 'button' } });
     b.addEventListener('click', () => { paint(r); onPick(r); });
     box.append(b);
   }
@@ -103,7 +104,7 @@ export async function showGacha(
   body: HTMLElement, uid: string, id: string, back: () => unknown, usageLine: () => Promise<HTMLElement>,
 ): Promise<void> {
   const [g, p, l, lib] = await Promise.all([
-    supabase.from('gachas').select('id,title,description,show_rates,status').eq('id', id).single(),
+    supabase.from('gachas').select('id,title,description,show_rates,rates,status').eq('id', id).single(),
     supabase.from('prizes').select('*').eq('gacha_id', id).order('sort_order').order('created_at'),
     supabase.from('listeners').select('id,name,memo,access_token').order('name'),
     supabase.from('prizes').select('*').neq('gacha_id', id).order('created_at', { ascending: false }).limit(300),
@@ -141,14 +142,7 @@ export async function showGacha(
   const count = el('h2');
   const drawBox = el('div', { class: 'card draw' });
 
-  const refresh = () => {
-    const total = prizes.reduce((s, x) => s + Number(x.weight), 0);
-    for (const pz of prizes) {
-      const out = cards.get(pz.id)?.querySelector('.pct');
-      if (out) out.textContent = `${total > 0 ? +((Number(pz.weight) / total) * 100).toFixed(2) : 0}%`;
-    }
-    count.textContent = `景品 ${prizes.length}`;
-  };
+  const refresh = () => { count.textContent = `景品 ${prizes.length}`; };
 
   const patch = async (pz: Prize, fields: Partial<Prize>) => {
     Object.assign(pz, fields);
@@ -171,7 +165,7 @@ export async function showGacha(
   let dragging: HTMLElement | null = null;
 
   const card = (pz: Prize): HTMLElement => {
-    const root = el('div', { class: 'pz', attrs: { 'data-id': pz.id } });
+    const root = el('div', { class: `pz ${pz.rarity}`, attrs: { 'data-id': pz.id } });
     const handle = el('div', { class: 'thumb', attrs: { title: 'ドラッグで並べ替え' } }, thumbOf(pz), el('span', { class: 'grip', text: '⠿' }));
     handle.addEventListener('mousedown', () => { root.draggable = true; });
     handle.addEventListener('mouseup', () => { root.draggable = false; });
@@ -214,20 +208,9 @@ export async function showGacha(
       void patch(pz, { name: name.value.slice(0, 80) });
     });
 
-    const weight = el('input', { attrs: { type: 'number', min: '0', step: 'any', value: String(Number(pz.weight)), 'aria-label': '重み' } });
-    const setWeight = (v: number) => {
-      const w = v >= 0 ? +v.toFixed(3) : 0;
-      weight.value = String(w);
-      void patch(pz, { weight: w });
-    };
-    weight.addEventListener('change', () => setWeight(Number(weight.value)));
-    const stepper = el('div', { class: 'stepper' },
-      btn('−', () => setWeight(Number(weight.value) - 1)), weight, btn('＋', () => setWeight(Number(weight.value) + 1)));
-
     root.append(
       del, handle, name,
-      rarityChips(pz.rarity, (r) => { void patch(pz, { rarity: r }); }),
-      el('div', { class: 'line' }, stepper, el('strong', { class: 'pct' })),
+      rarityChips(pz.rarity, (r) => { root.className = `pz ${r}`; void patch(pz, { rarity: r }); }),
       el('div', { class: 'limits' },
         el('span', { class: 'limitsHead', text: '上限' }),
         limitField('全体', pz.max_total, (v) => void patch(pz, { max_total: v })),
@@ -321,7 +304,7 @@ export async function showGacha(
   const picked = new Set<string>();
   const libGrid = el('div', { class: 'libGrid' });
   for (const pz of library) {
-    const item = el('button', { class: 'libItem', attrs: { type: 'button', 'aria-pressed': 'false' } },
+    const item = el('button', { class: `libItem ${pz.rarity}`, attrs: { type: 'button', 'aria-pressed': 'false' } },
       thumbOf(pz), el('span', { text: pz.name }));
     item.addEventListener('click', () => {
       const on = !picked.has(pz.id);
@@ -395,7 +378,7 @@ export async function showGacha(
           el('strong', { text: `${listener.name} さん　${list.length}回${list.length < n ? '（景品切れ）' : ''}` }), copyBtn),
         ...list.map((d) => {
           const pr = prizes.find((x) => x.id === d.prize_id);
-          return el('span', { class: 'tag', text: `${pr?.rarity ?? ''} ${pr?.name ?? ''}` });
+          return el('span', { class: `tag ${pr?.rarity ?? 'N'}`, text: `${pr?.rarity ?? ''} ${pr?.name ?? ''}` });
         }));
     }, 'big');
 
@@ -428,6 +411,12 @@ export async function showGacha(
       }, 'danger')),
     await usageLine());
 
+  const ratesButton = btn('確率設定', () => {
+    const counts: Record<string, number> = {};
+    for (const pz of prizes) counts[pz.rarity] = (counts[pz.rarity] ?? 0) + 1;
+    openRates(gacha.rates, counts, (rates) => { gacha.rates = rates; void saveGacha({ rates }); });
+  }, 'ghost');
+
   // ── 組み立て ──
   grid.append(...prizes.map(card));
   refresh();
@@ -435,7 +424,7 @@ export async function showGacha(
 
   const view = el('div', { class: 'gachaView' },
     head, drawBox,
-    el('div', { class: 'card' }, count, addBar, textForm, drop, picker, grid),
+    el('div', { class: 'card' }, el('div', { class: 'cardHead' }, count, ratesButton), addBar, textForm, drop, picker, grid),
     library.length ? libBox : '',
     more);
 
