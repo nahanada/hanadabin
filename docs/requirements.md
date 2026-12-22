@@ -42,7 +42,7 @@ IRIAM配信者が企画でガチャを行い、景品をリスナーへ配布す
 | A-03 | 専用URLのコピー、URL再発行（漏えい時。旧URLは無効化） | M |
 | A-04 | ガチャ（企画）の作成・編集・複製・終了 | M |
 | A-05 | 景品登録: 種類（画像／音声／動画／テキスト）、名前、レア度、排出率、ファイル（アップロードまたは外部リンク）またはテキスト本文 | M |
-| A-06 | 排出率の合計チェック、通常枠／特別枠の区別 | M |
+| A-06 | 排出率の合計チェック | M |
 | A-07 | **詳細設定（重複の制御）**: 景品ごとに「全体の排出上限（例: 1個のみ）」「1人あたりの上限（例: 1人1個まで）」。ガチャ全体の既定値も設定可能 | M |
 | A-08 | ガチャ実行: 名簿からリスナーを選び、回数を指定して引く | M |
 | A-09 | 結果のシンプルな表示（配信画面に映す用）。演出なし | M |
@@ -178,7 +178,7 @@ Supabase無料プランは1週間ほど利用がないと自動で一時停止�
 - `profiles`（user_id, 保存容量の上限, created_at）
 - `listeners`（id, owner_id, name, memo, access_token, created_at）… **ガチャをまたぐ共通名簿**
 - `gachas`（id, owner_id, title, description, show_rates, settings(JSON), status, created_at）
-- `prizes`（id, gacha_id, kind[image/audio/video/text], name, rarity, weight, slot[通常/特別], max_total, max_per_listener, source[storage/drive/external], file_path または url または text_body）
+- `prizes`（id, gacha_id, kind[image/audio/video/text], name, rarity, weight, max_total, max_per_listener, source[storage/drive/external], file_path または url または text_body）
 - `draws`（id, gacha_id, listener_id, prize_id, drawn_at, claimed_at）… 追記のみ
 
 - 同じリスナー（名簿の1行）の全企画の `draws` を、専用URL1つで表示する

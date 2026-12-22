@@ -23,7 +23,7 @@ export async function copy(text: string, from?: HTMLElement): Promise<void> {
     await navigator.clipboard.writeText(text);
     if (from) {
       const label = from.textContent;
-      from.textContent = '✓ コピー済み';
+      from.textContent = 'コピー済み';
       setTimeout(() => { from.textContent = label; }, 1500);
     }
   } catch {

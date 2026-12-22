@@ -16,7 +16,7 @@ type Prize = {
 
 const RARITIES = ['UR', 'SSR', 'SR', 'R', 'N'];
 const MAX_FILE = 50 * 1024 * 1024;
-const ICON: Record<Kind, string> = { image: '🖼', audio: '🎵', video: '🎬', text: '📝' };
+const ICON: Record<Kind, string> = { image: '画像', audio: '音声', video: '動画', text: '文字' };
 
 // ───────── 部品 ─────────
 
@@ -28,7 +28,7 @@ function rarityChips(value: string, onPick: (r: string) => void): HTMLElement {
     b.setAttribute('aria-pressed', String(b.textContent === v));
   });
   for (const r of RARITIES) {
-    const b = el('button', { class: `chip ${r}`, text: r, attrs: { type: 'button' } });
+    const b = el('button', { class: 'chip', text: r, attrs: { type: 'button' } });
     b.addEventListener('click', () => { paint(r); onPick(r); });
     box.append(b);
   }
@@ -43,15 +43,34 @@ function toggle(label: string, checked: boolean, onChange: (v: boolean) => void)
   return el('label', { class: 'switch' }, cb, el('span', { class: 'knob' }), label);
 }
 
-function limitInput(label: string, value: number | null, onChange: (v: number | null) => void): HTMLElement {
-  const i = el('input', { attrs: { type: 'number', min: '1', step: '1', placeholder: '∞', value: value === null ? '' : String(value) } });
-  i.addEventListener('change', () => {
-    const n = Math.floor(Number(i.value));
-    const v = i.value.trim() === '' || !(n >= 1) ? null : n;
-    i.value = v === null ? '' : String(v);
-    onChange(v);
+/** 上限の「なし」「あり[数字]」 */
+function limitField(label: string, value: number | null, onChange: (v: number | null) => void): HTMLElement {
+  let current = value;
+  const num = el('input', { attrs: { type: 'number', min: '1', step: '1', 'aria-label': `${label}の上限` } });
+  const none = el('button', { class: 'chip', text: 'なし', attrs: { type: 'button' } });
+  const some = el('button', { class: 'chip', text: 'あり', attrs: { type: 'button' } });
+  const paint = () => {
+    for (const [b, on] of [[none, current === null], [some, current !== null]] as const) {
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    num.value = current === null ? '' : String(current);
+    num.disabled = current === null;
+  };
+  const set = (v: number | null) => {
+    const changed = v !== current;
+    current = v;
+    paint();
+    if (changed) onChange(v);
+  };
+  none.addEventListener('click', () => set(null));
+  some.addEventListener('click', () => { if (current === null) { set(1); num.select(); } });
+  num.addEventListener('change', () => {
+    const n = Math.floor(Number(num.value));
+    set(n >= 1 ? n : 1);
   });
-  return el('label', { class: 'limit' }, label, i);
+  paint();
+  return el('div', { class: 'limit' }, el('span', { text: label }), none, some, num);
 }
 
 // 行を消した後に呼ぶ。他の景品が同じファイルを使っていなければ、Storage からも消す
@@ -152,7 +171,7 @@ export async function showGacha(
   let dragging: HTMLElement | null = null;
 
   const card = (pz: Prize): HTMLElement => {
-    const root = el('div', { class: `pz ${pz.rarity}`, attrs: { 'data-id': pz.id } });
+    const root = el('div', { class: 'pz', attrs: { 'data-id': pz.id } });
     const handle = el('div', { class: 'thumb', attrs: { title: 'ドラッグで並べ替え' } }, thumbOf(pz), el('span', { class: 'grip', text: '⠿' }));
     handle.addEventListener('mousedown', () => { root.draggable = true; });
     handle.addEventListener('mouseup', () => { root.draggable = false; });
@@ -205,23 +224,14 @@ export async function showGacha(
     const stepper = el('div', { class: 'stepper' },
       btn('−', () => setWeight(Number(weight.value) - 1)), weight, btn('＋', () => setWeight(Number(weight.value) + 1)));
 
-    const special = el('button', { class: 'chip special', text: '特別枠', attrs: { type: 'button', 'aria-pressed': String(pz.slot === 'special') } });
-    special.classList.toggle('on', pz.slot === 'special');
-    special.addEventListener('click', () => {
-      const slot = pz.slot === 'special' ? 'normal' : 'special';
-      special.classList.toggle('on', slot === 'special');
-      special.setAttribute('aria-pressed', String(slot === 'special'));
-      void patch(pz, { slot });
-    });
-
     root.append(
       del, handle, name,
-      rarityChips(pz.rarity, (r) => { root.className = `pz ${r}`; void patch(pz, { rarity: r }); }),
+      rarityChips(pz.rarity, (r) => { void patch(pz, { rarity: r }); }),
       el('div', { class: 'line' }, stepper, el('strong', { class: 'pct' })),
-      el('div', { class: 'line' },
-        limitInput('全体', pz.max_total, (v) => void patch(pz, { max_total: v })),
-        limitInput('1人', pz.max_per_listener, (v) => void patch(pz, { max_per_listener: v })),
-        special));
+      el('div', { class: 'limits' },
+        el('span', { class: 'limitsHead', text: '上限' }),
+        limitField('全体', pz.max_total, (v) => void patch(pz, { max_total: v })),
+        limitField('1人', pz.max_per_listener, (v) => void patch(pz, { max_per_listener: v }))));
     cards.set(pz.id, root);
     return root;
   };
@@ -287,7 +297,7 @@ export async function showGacha(
   };
   picker.addEventListener('change', () => { const f = Array.from(picker.files ?? []); picker.value = ''; void uploadFiles(f); });
 
-  // 文字の景品
+  // 文字のみ
   const tName = textInput('', '景品名');
   const tBody = el('textarea', { attrs: { rows: '3', placeholder: '本文', 'aria-label': '本文' } });
   const textForm = el('div', { class: 'textForm', attrs: { hidden: '' } }, tName, tBody, btn('追加', async () => {
@@ -305,13 +315,13 @@ export async function showGacha(
   const addBar = el('div', { class: 'addBar' },
     el('span', { class: 'muted', text: '追加するレア度' }),
     rarityChips(newRarity, (r) => { newRarity = r; }),
-    btn('📝 文字の景品', () => { textForm.hidden = !textForm.hidden; if (!textForm.hidden) tName.focus(); }, 'ghost'));
+    btn('文字のみ', () => { textForm.hidden = !textForm.hidden; if (!textForm.hidden) tName.focus(); }, 'ghost'));
 
   // ── 過去の景品から ──
   const picked = new Set<string>();
   const libGrid = el('div', { class: 'libGrid' });
   for (const pz of library) {
-    const item = el('button', { class: `libItem ${pz.rarity}`, attrs: { type: 'button', 'aria-pressed': 'false' } },
+    const item = el('button', { class: 'libItem', attrs: { type: 'button', 'aria-pressed': 'false' } },
       thumbOf(pz), el('span', { text: pz.name }));
     item.addEventListener('click', () => {
       const on = !picked.has(pz.id);
@@ -352,7 +362,7 @@ export async function showGacha(
     if (state !== 'ready') { drawBox.replaceChildren(el('p', { class: 'muted', text: state })); return; }
 
     const sel = el('select', { attrs: { 'aria-label': 'リスナー' } });
-    const filter = textInput('', '🔍 名前で絞り込み');
+    const filter = textInput('', '名前で絞り込み');
     const fill = () => {
       const q = filter.value.trim().toLowerCase();
       sel.replaceChildren(...listeners
@@ -385,7 +395,7 @@ export async function showGacha(
           el('strong', { text: `${listener.name} さん　${list.length}回${list.length < n ? '（景品切れ）' : ''}` }), copyBtn),
         ...list.map((d) => {
           const pr = prizes.find((x) => x.id === d.prize_id);
-          return el('span', { class: `tag ${pr?.rarity ?? 'N'}`, text: `${pr?.rarity ?? ''} ${pr?.name ?? ''}` });
+          return el('span', { class: 'tag', text: `${pr?.rarity ?? ''} ${pr?.name ?? ''}` });
         }));
     }, 'big');
 

@@ -14,7 +14,7 @@ type View = { listener: { name: string }; draws: Draw[]; rates: Rate[] } | null;
 
 function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
   const p = d.prize;
-  const card = el('div', { class: `card prize ${p.rarity}` });
+  const card = el('div', { class: 'card prize' });
   const body = el('div');
   const url = p.file_path ? (p.source === 'storage' ? publicFileUrl(p.file_path) : p.file_path) : null;
 
@@ -22,7 +22,7 @@ function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
     card.append(el('img', { class: 'thumb', attrs: { src: url, alt: p.name, loading: 'lazy' } }));
   }
   body.append(
-    el('div', { class: `rarity ${p.rarity}`, text: p.rarity }),
+    el('div', { class: 'rarity', text: p.rarity }),
     el('div', { text: p.name }),
     el('div', { class: 'muted', text: `${d.gacha.title} ・ ${new Date(d.drawn_at).toLocaleString('ja-JP')}` }),
   );
