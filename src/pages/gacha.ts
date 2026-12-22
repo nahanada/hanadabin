@@ -1,7 +1,7 @@
 import { el } from '../lib/dom';
 import { listenerUrl } from '../lib/url';
 import { publicFileUrl, supabase } from '../lib/supabase';
-import { extOf, prepareImage } from '../lib/image';
+import { extOf, makeThumb } from '../lib/image';
 import { btn, copy, fail, textInput } from '../lib/ui';
 import { openRates, type Rates } from './rates';
 
@@ -242,14 +242,13 @@ export async function showGacha(
       const kind: Kind | null = f.type.startsWith('image/') ? 'image' : f.type.startsWith('audio/') ? 'audio' : f.type.startsWith('video/') ? 'video' : null;
       if (!kind) { skipped.push(`${f.name}（対応していない形式）`); continue; }
       try {
-        let blob: Blob = f; let ext = extOf(f.name); let contentType = f.type; let thumb: Blob | null = null;
-        if (kind === 'image') { const im = await prepareImage(f); blob = im.blob; ext = im.ext; contentType = im.contentType; thumb = im.thumb; }
-        if (blob.size > MAX_FILE) { skipped.push(`${f.name}（50MB超）`); continue; }
+        if (f.size > MAX_FILE) { skipped.push(`${f.name}（50MB超）`); continue; }
         const base = `${uid}/${crypto.randomUUID()}`;
-        const path = `${base}.${ext}`;
-        const up = await supabase.storage.from('prizes').upload(path, blob, { contentType, upsert: false });
+        const path = `${base}.${extOf(f.name)}`;
+        const up = await supabase.storage.from('prizes').upload(path, f, { contentType: f.type, upsert: false });
         if (up.error) throw up.error;
         let thumbPath: string | null = null;
+        const thumb = kind === 'image' ? await makeThumb(f) : null;
         if (thumb) {
           const t = await supabase.storage.from('prizes').upload(`${base}_t.webp`, thumb, { contentType: 'image/webp', upsert: false });
           if (!t.error) thumbPath = `${base}_t.webp`;
@@ -257,7 +256,7 @@ export async function showGacha(
         const { data, error } = await supabase.from('prizes').insert({
           gacha_id: id, owner_id: uid, kind, name: f.name.replace(/\.[^.]+$/, '').slice(0, 80) || '景品',
           rarity, weight: 1, sort_order: nextOrder(), source: 'storage', file_path: path, thumb_path: thumbPath,
-          file_size: blob.size + (thumbPath && thumb ? thumb.size : 0),
+          file_size: f.size + (thumbPath && thumb ? thumb.size : 0),
         }).select('*').single();
         if (error) {
           await supabase.storage.from('prizes').remove([path, ...(thumbPath ? [thumbPath] : [])]);
