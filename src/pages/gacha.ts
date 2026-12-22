@@ -6,7 +6,7 @@ import { btn, copy, fail, textInput } from '../lib/ui';
 import { openRates, type Rates } from './rates';
 
 type Listener = { id: string; name: string; memo: string; access_token: string };
-type Gacha = { id: string; title: string; description: string; show_rates: boolean; rates: Rates; status: 'active' | 'closed' };
+type Gacha = { id: string; title: string; description: string; rates: Rates; status: 'active' | 'closed' };
 type Kind = 'image' | 'audio' | 'video' | 'text';
 type Prize = {
   id: string; gacha_id: string; kind: Kind; name: string; rarity: string;
@@ -35,13 +35,6 @@ function rarityChips(value: string, onPick: (r: string) => void): HTMLElement {
   }
   paint(value);
   return box;
-}
-
-function toggle(label: string, checked: boolean, onChange: (v: boolean) => void): HTMLElement {
-  const cb = el('input', { attrs: { type: 'checkbox' } });
-  cb.checked = checked;
-  cb.addEventListener('change', () => onChange(cb.checked));
-  return el('label', { class: 'switch' }, cb, el('span', { class: 'knob' }), label);
 }
 
 /** 上限の「なし」「あり[数字]」 */
@@ -104,7 +97,7 @@ export async function showGacha(
   body: HTMLElement, uid: string, id: string, back: () => unknown, usageLine: () => Promise<HTMLElement>,
 ): Promise<void> {
   const [g, p, l, lib] = await Promise.all([
-    supabase.from('gachas').select('id,title,description,show_rates,rates,status').eq('id', id).single(),
+    supabase.from('gachas').select('id,title,description,rates,status').eq('id', id).single(),
     supabase.from('prizes').select('*').eq('gacha_id', id).order('sort_order').order('created_at'),
     supabase.from('listeners').select('id,name,memo,access_token').order('name'),
     supabase.from('prizes').select('*').neq('gacha_id', id).order('created_at', { ascending: false }).limit(300),
@@ -132,9 +125,13 @@ export async function showGacha(
     void saveGacha({ title: gacha.title });
   });
   const head = el('div', { class: 'gachaHead' },
-    btn('←', back, 'ghost'),
+    btn('戻る', back, 'ghost'),
     title,
-    toggle('排出率を公開', gacha.show_rates, (v) => void saveGacha({ show_rates: v })));
+    btn('確率設定', () => {
+      const counts: Record<string, number> = {};
+      for (const pz of prizes) counts[pz.rarity] = (counts[pz.rarity] ?? 0) + 1;
+      openRates(gacha.rates, counts, (rates) => { gacha.rates = rates; void saveGacha({ rates }); });
+    }));
 
   // ── 景品一覧 ──
   const grid = el('div', { class: 'grid' });
@@ -411,12 +408,6 @@ export async function showGacha(
       }, 'danger')),
     await usageLine());
 
-  const ratesButton = btn('確率設定', () => {
-    const counts: Record<string, number> = {};
-    for (const pz of prizes) counts[pz.rarity] = (counts[pz.rarity] ?? 0) + 1;
-    openRates(gacha.rates, counts, (rates) => { gacha.rates = rates; void saveGacha({ rates }); });
-  }, 'ghost');
-
   // ── 組み立て ──
   grid.append(...prizes.map(card));
   refresh();
@@ -424,7 +415,7 @@ export async function showGacha(
 
   const view = el('div', { class: 'gachaView' },
     head, drawBox,
-    el('div', { class: 'card' }, el('div', { class: 'cardHead' }, count, ratesButton), addBar, textForm, drop, picker, grid),
+    el('div', { class: 'card' }, count, addBar, textForm, drop, picker, grid),
     library.length ? libBox : '',
     more);
 

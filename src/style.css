@@ -83,9 +83,6 @@ button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(-
 .prize .actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .prize .actions .btn { display: block; width: 100%; text-align: center; text-decoration: none; }
 .prize .claimed { text-align: center; }
-.rateList { margin-top: 12px; }
-.rateList div { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
-.rateList div span:last-child { margin-left: auto; }
 
 /* 管理画面 */
 [hidden] { display: none !important; }
@@ -113,13 +110,6 @@ summary { cursor: pointer; font-weight: bold; }
 .gachaHead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
 .gachaHead input.title-input { flex: 1; min-width: 160px; font-size: 1.25rem; font-weight: bold; }
 
-.switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 0.9rem; position: relative; }
-.switch input { position: absolute; opacity: 0; }
-.switch .knob { width: 34px; height: 20px; border-radius: 10px; background: #bcc6cc; position: relative; }
-.switch .knob::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #fff; top: 2px; left: 2px; transition: left 0.15s; }
-.switch input:checked + .knob { background: var(--main); }
-.switch input:checked + .knob::after { left: 16px; }
-.switch input:focus-visible + .knob { outline: 2px solid var(--main-dark); outline-offset: 2px; }
 
 .drawRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .drawRow select { flex: 1; min-width: 160px; }
@@ -176,8 +166,6 @@ button.btn.big { font-size: 1.15rem; font-weight: bold; padding: 8px 36px; }
 details.card > .btn, details.card > textarea { margin-top: 8px; }
 .libItem[class] { border-top: 4px solid var(--rc); }
 
-.cardHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-.cardHead h2 { margin: 0; }
 
 /* 確率設定 */
 .dialog { width: min(960px, 94vw); max-height: 92vh; padding: 0; border: 0; border-radius: 12px; color: var(--text); overflow: hidden; }

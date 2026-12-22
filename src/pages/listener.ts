@@ -10,8 +10,7 @@ type Draw = {
   id: string; drawn_at: string; claimed_at: string | null; batch_id: string;
   gacha: { id: string; title: string }; prize: Prize;
 };
-type Rate = { gacha_id: string; prizes: { name: string; rarity: string; percent: number }[] };
-type View = { listener: { name: string }; draws: Draw[]; rates: Rate[] } | null;
+type View = { listener: { name: string }; draws: Draw[] } | null;
 
 const badge = (rarity: string) => el('span', { class: 'badge', text: rarity });
 
@@ -78,16 +77,11 @@ export async function renderListener(root: HTMLElement, token: string): Promise<
     const groups = new Map<string, Draw[]>();
     for (const d of view.draws) groups.set(d.gacha.id, [...(groups.get(d.gacha.id) ?? []), d]);
 
-    list.replaceChildren(...[...groups].map(([gachaId, draws]) => {
-      const rate = view.rates.find((r) => r.gacha_id === gachaId);
-      return el('section', {},
-        el('div', { class: 'groupHead' },
-          el('h3', { text: draws[0].gacha.title }),
-          el('span', { class: 'muted', text: new Date(draws[0].drawn_at).toLocaleDateString('ja-JP') })),
-        el('div', { class: 'prizeGrid' }, ...draws.map((d) => prizeCard(d, token, () => void load()))),
-        rate ? el('details', { class: 'card rateList' }, el('summary', { text: '排出率' }),
-          ...rate.prizes.map((x) => el('div', { class: x.rarity }, badge(x.rarity), el('span', { text: x.name }), el('span', { text: `${x.percent}%` })))) : '');
-    }));
+    list.replaceChildren(...[...groups.values()].map((draws) => el('section', {},
+      el('div', { class: 'groupHead' },
+        el('h3', { text: draws[0].gacha.title }),
+        el('span', { class: 'muted', text: new Date(draws[0].drawn_at).toLocaleDateString('ja-JP') })),
+      el('div', { class: 'prizeGrid' }, ...draws.map((d) => prizeCard(d, token, () => void load()))))));
   };
 
   await load();
