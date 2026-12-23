@@ -1,6 +1,7 @@
 import { el, header } from '../lib/dom';
 import { downloadUrl, publicFileUrl, supabase } from '../lib/supabase';
 import { extOf } from '../lib/image';
+import { isInApp, saveButton } from '../lib/save';
 
 type Prize = {
   id: string; kind: 'image' | 'audio' | 'video' | 'text'; name: string; rarity: string;
@@ -33,8 +34,10 @@ function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
 
   const actions = el('div', { class: 'actions' });
   if (url && p.file_path) {
-    const href = stored ? downloadUrl(p.file_path, `${p.name.replace(/[\\/:*?"<>|]/g, '_')}.${extOf(p.file_path)}`) : url;
-    actions.append(el('a', { class: 'btn', text: '保存', attrs: { href, rel: 'noopener' } }));
+    const fileName = `${p.name.replace(/[\\/:*?"<>|]/g, '_')}.${extOf(p.file_path)}`;
+    actions.append(stored
+      ? saveButton(downloadUrl(p.file_path, fileName), fileName)
+      : el('a', { class: 'btn', text: '保存', attrs: { href: url, rel: 'noopener' } }));
   }
   if (d.claimed_at) {
     actions.append(el('div', { class: 'muted claimed', text: '受け取り済み' }));
@@ -52,11 +55,24 @@ function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
   return card;
 }
 
+// アプリ内ブラウザではファイルを保存できないことがあるので、通常のブラウザで開き直してもらう
+function browserNotice(): HTMLElement {
+  const copy = el('button', { class: 'btn ghost', text: 'URLをコピー', attrs: { type: 'button' } });
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.href); copy.textContent = 'コピーしました'; }
+    catch { prompt('URLをコピーしてください', location.href); }
+  });
+  return el('div', { class: 'card notice' },
+    el('p', { text: '保存できないときは、Safari や Chrome で開いてください。' }), copy);
+}
+
 export async function renderListener(root: HTMLElement, token: string): Promise<void> {
   const list = el('div');
   const status = el('p', { class: 'muted', text: '読み込み中…' });
   const heading = el('div', { class: 'receiveHead' }, status);
-  root.replaceChildren(header(), el('main', {}, heading, list));
+  const main = el('main', {}, heading, list);
+  if (isInApp) main.prepend(browserNotice());
+  root.replaceChildren(header(), main);
 
   let timer: number | undefined;
   let shown = '';

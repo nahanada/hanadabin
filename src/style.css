@@ -79,6 +79,7 @@ button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(-
 .prize .prizeName { display: flex; align-items: center; gap: 8px; font-weight: bold; overflow-wrap: anywhere; }
 .badge { flex: none; background: var(--rc); color: #fff; font-size: 0.75rem; font-weight: bold; border-radius: 4px; padding: 1px 8px; }
 .prize audio { width: 100%; }
+.notice p { margin: 0 0 8px; }
 .prize pre { margin: 0; padding: 10px; background: var(--bg); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .prize .actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .prize .actions .btn { display: block; width: 100%; text-align: center; text-decoration: none; }
