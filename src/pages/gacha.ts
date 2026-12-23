@@ -2,6 +2,7 @@ import { el } from '../lib/dom';
 import { listenerUrl } from '../lib/url';
 import { publicFileUrl, supabase } from '../lib/supabase';
 import { extOf, makeThumb } from '../lib/image';
+import { isOgg, toMp3 } from '../lib/audio';
 import { btn, copy, fail, textInput } from '../lib/ui';
 import { openRates, type Rates } from './rates';
 
@@ -225,7 +226,7 @@ export async function showGacha(
 
   // ── 追加（ドロップ / クリック） ──
   let newRarity = 'N';
-  const picker = el('input', { attrs: { type: 'file', multiple: '', accept: 'image/*,audio/*,video/*', hidden: '' } });
+  const picker = el('input', { attrs: { type: 'file', multiple: '', accept: 'image/*,audio/*,video/*,.ogg,.oga,.opus', hidden: '' } });
   const dropText = el('span', { text: '＋ ファイルをドロップ / クリックで選択' });
   const drop = el('button', { class: 'drop', attrs: { type: 'button' } }, dropText);
   drop.addEventListener('click', () => picker.click());
@@ -237,11 +238,18 @@ export async function showGacha(
     drop.disabled = true;
     const rarity = newRarity;
     const skipped: string[] = [];
-    for (const [i, f] of files.entries()) {
+    for (const [i, source] of files.entries()) {
+      let f = source;
       dropText.textContent = `追加中 ${i + 1} / ${files.length}`;
-      const kind: Kind | null = f.type.startsWith('image/') ? 'image' : f.type.startsWith('audio/') ? 'audio' : f.type.startsWith('video/') ? 'video' : null;
+      // ogg は環境によって MIME タイプが違うので、拡張子で判定する
+      const kind: Kind | null = isOgg(f) ? 'audio' : f.type.startsWith('image/') ? 'image' : f.type.startsWith('audio/') ? 'audio' : f.type.startsWith('video/') ? 'video' : null;
       if (!kind) { skipped.push(`${f.name}（対応していない形式）`); continue; }
       try {
+        if (isOgg(f)) {
+          dropText.textContent = `mp3 に変換中 ${i + 1} / ${files.length}`;
+          f = await toMp3(f);
+          dropText.textContent = `追加中 ${i + 1} / ${files.length}`;
+        }
         if (f.size > MAX_FILE) { skipped.push(`${f.name}（50MB超）`); continue; }
         const base = `${uid}/${crypto.randomUUID()}`;
         const path = `${base}.${extOf(f.name)}`;
