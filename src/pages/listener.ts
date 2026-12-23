@@ -1,5 +1,5 @@
 import { el, header } from '../lib/dom';
-import { downloadUrl, publicFileUrl, supabase } from '../lib/supabase';
+import { downloadUrl, supabase } from '../lib/supabase';
 import { extOf } from '../lib/image';
 import { isInApp, saveButton } from '../lib/save';
 
@@ -15,16 +15,32 @@ type View = { listener: { name: string }; draws: Draw[] } | null;
 
 const badge = (rarity: string) => el('span', { class: 'badge', text: rarity });
 
+// 画像の拡大表示。別タブで開くとファイル名が指定できないので、画面内で表示する
+function showImage(src: string, name: string): void {
+  const dialog = el('dialog', { class: 'zoom' },
+    el('img', { attrs: { src, alt: name } }),
+    el('button', { class: 'btn ghost', text: '閉じる', attrs: { type: 'button' } }));
+  dialog.addEventListener('click', (e) => { if (!(e.target instanceof HTMLImageElement)) dialog.close(); });
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
 function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
   const p = d.prize;
   const card = el('article', { class: `prize ${p.rarity}` });
   const info = el('div', { class: 'info' });
   const stored = p.source === 'storage';
-  const url = p.file_path ? (stored ? publicFileUrl(p.file_path) : p.file_path) : null;
+  // 保存されるファイル名は景品名にする。プレーヤーのメニューや長押しから保存しても
+  // 同じ名前になるよう、表示や再生にもファイル名を指定したURLを使う。
+  const fileName = p.file_path ? `${p.name.replace(/[\\/:*?"<>|]/g, '_')}.${extOf(p.file_path)}` : '';
+  const url = p.file_path ? (stored ? downloadUrl(p.file_path, fileName) : p.file_path) : null;
 
   if (p.kind === 'image' && url) {
-    card.append(el('a', { class: 'media', attrs: { href: url, target: '_blank', rel: 'noopener' } },
-      el('img', { attrs: { src: url, alt: p.name, loading: 'lazy' } })));
+    const zoom = el('button', { class: 'media', attrs: { type: 'button', 'aria-label': `${p.name}を拡大` } },
+      el('img', { attrs: { src: url, alt: p.name, loading: 'lazy' } }));
+    zoom.addEventListener('click', () => showImage(url, p.name));
+    card.append(zoom);
   }
   if (p.kind === 'video' && url) card.append(el('div', { class: 'media' }, el('video', { attrs: { src: url, controls: '' } })));
 
@@ -34,9 +50,8 @@ function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
 
   const actions = el('div', { class: 'actions' });
   if (url && p.file_path) {
-    const fileName = `${p.name.replace(/[\\/:*?"<>|]/g, '_')}.${extOf(p.file_path)}`;
     actions.append(stored
-      ? saveButton(downloadUrl(p.file_path, fileName), fileName)
+      ? saveButton(url, fileName)
       : el('a', { class: 'btn', text: '保存', attrs: { href: url, rel: 'noopener' } }));
   }
   if (d.claimed_at) {
