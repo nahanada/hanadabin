@@ -12,6 +12,12 @@ type Draw = {
   gacha: { id: string; title: string }; prize: Prize;
 };
 type View = { listener: { name: string }; draws: Draw[] } | null;
+// 同じガチャで同じ景品が当たった分は1枚のカードにまとめる（draws は新しい順）
+type Item = { draws: Draw[]; card: HTMLElement };
+
+const RARITIES = ['UR', 'SSR', 'SR', 'R', 'N'];
+const KINDS = { image: '画像', audio: '音声', video: '動画', text: '文字' };
+const SORTS = { new: '新しい順', rarity: 'レア順', name: '名前順' };
 
 const badge = (rarity: string) => el('span', { class: 'badge', text: rarity });
 
@@ -26,8 +32,8 @@ function showImage(src: string, name: string): void {
   dialog.showModal();
 }
 
-function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
-  const p = d.prize;
+function prizeCard(draws: Draw[], token: string, reload: () => void): HTMLElement {
+  const p = draws[0].prize;
   const card = el('article', { class: `prize ${p.rarity}` });
   const info = el('div', { class: 'info' });
   const stored = p.source === 'storage';
@@ -44,7 +50,9 @@ function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
   }
   if (p.kind === 'video' && url) card.append(el('div', { class: 'media' }, el('video', { attrs: { src: url, controls: '' } })));
 
-  info.append(el('div', { class: 'prizeName' }, badge(p.rarity), el('span', { text: p.name })));
+  const title = el('div', { class: 'prizeName' }, badge(p.rarity), el('span', { text: p.name }));
+  if (draws.length > 1) title.append(el('span', { class: 'count', text: `×${draws.length}` }));
+  info.append(title);
   if (p.kind === 'audio' && url) info.append(el('audio', { attrs: { src: url, controls: '', preload: 'metadata' } }));
   if (p.kind === 'text' && p.text_body) info.append(el('pre', { text: p.text_body }));
 
@@ -54,13 +62,14 @@ function prizeCard(d: Draw, token: string, reload: () => void): HTMLElement {
       ? saveButton(url, fileName)
       : el('a', { class: 'btn', text: '保存', attrs: { href: url, rel: 'noopener' } }));
   }
-  if (d.claimed_at) {
+  const unclaimed = draws.filter((d) => !d.claimed_at);
+  if (!unclaimed.length) {
     actions.append(el('div', { class: 'muted claimed', text: '受け取り済み' }));
   } else {
     const b = el('button', { class: 'btn ghost', text: '受け取り済みにする', attrs: { type: 'button' } });
     b.addEventListener('click', async () => {
       b.disabled = true;
-      await supabase.rpc('mark_claimed', { p_token: token, p_draw_id: d.id });
+      await Promise.all(unclaimed.map((d) => supabase.rpc('mark_claimed', { p_token: token, p_draw_id: d.id })));
       reload();
     });
     actions.append(b);
@@ -87,6 +96,52 @@ export async function renderListener(root: HTMLElement, token: string): Promise<
   const heading = el('div', { class: 'receiveHead' }, status);
   const main = el('main', {}, heading, list);
   if (isInApp) main.prepend(browserNotice());
+  // 絞り込みと並び順。再読み込みしても選択は残す
+  let items: Item[] = [];
+  const select = (label: string) => el('select', { attrs: { 'aria-label': label } });
+  const fGacha = select('ガチャ');
+  const fRarity = select('レア度');
+  const fKind = select('種類');
+  const fSort = select('並び順');
+  const toolbar = el('div', { class: 'toolbar' }, fGacha, fRarity, fKind, fSort);
+  toolbar.hidden = true;
+  heading.after(toolbar);
+
+  const setOptions = (s: HTMLSelectElement, options: [string, string][]) => {
+    const value = s.value;
+    s.replaceChildren(...options.map(([v, text]) => el('option', { text, attrs: { value: v } })));
+    if (options.some(([v]) => v === value)) s.value = value;
+  };
+  setOptions(fSort, Object.entries(SORTS));
+
+  const show = () => {
+    const shownItems = items.filter(({ draws: [d] }) =>
+      (!fGacha.value || d.gacha.id === fGacha.value)
+      && (!fRarity.value || d.prize.rarity === fRarity.value)
+      && (!fKind.value || d.prize.kind === fKind.value));
+    const rank = (i: Item) => RARITIES.indexOf(i.draws[0].prize.rarity);
+    if (fSort.value === 'rarity') shownItems.sort((a, b) => rank(a) - rank(b));
+    if (fSort.value === 'name') shownItems.sort((a, b) => a.draws[0].prize.name.localeCompare(b.draws[0].prize.name, 'ja', { numeric: true }));
+
+    const count = (list: Item[]) => list.reduce((n, i) => n + i.draws.length, 0);
+    status.textContent = !items.length ? 'まだ景品はありません。'
+      : shownItems.length === items.length ? `${count(items)}件` : `${count(shownItems)} / ${count(items)}件`;
+
+    // ガチャごとの区切りは保つ（新しいガチャが上）
+    const groups = new Map<string, Item[]>();
+    for (const i of items) groups.set(i.draws[0].gacha.id, []);
+    for (const i of shownItems) groups.get(i.draws[0].gacha.id)!.push(i);
+    list.replaceChildren(...[...groups.values()].filter((g) => g.length).map((g) => {
+      const first = g.reduce((a, b) => (a.draws[0].drawn_at > b.draws[0].drawn_at ? a : b)).draws[0];
+      return el('section', {},
+        el('div', { class: 'groupHead' },
+          el('h3', { text: first.gacha.title }),
+          el('span', { class: 'muted', text: new Date(first.drawn_at).toLocaleDateString('ja-JP') })),
+        el('div', { class: 'prizeGrid' }, ...g.map((i) => i.card)));
+    }));
+  };
+  toolbar.addEventListener('change', show);
+
   root.replaceChildren(header(), main);
 
   let timer: number | undefined;
@@ -101,18 +156,23 @@ export async function renderListener(root: HTMLElement, token: string): Promise<
     if (next === shown) return;
     shown = next;
 
-    status.textContent = view.draws.length ? `${view.draws.length}件` : 'まだ景品はありません。';
     status.className = 'muted';
     heading.replaceChildren(el('h2', { text: `${view.listener.name} さんの景品` }), status);
 
-    const groups = new Map<string, Draw[]>();
-    for (const d of view.draws) groups.set(d.gacha.id, [...(groups.get(d.gacha.id) ?? []), d]);
+    const same = new Map<string, Draw[]>();
+    for (const d of view.draws) {
+      const key = `${d.gacha.id}/${d.prize.id}`;
+      same.set(key, [...(same.get(key) ?? []), d]);
+    }
+    items = [...same.values()].map((draws) => ({ draws, card: prizeCard(draws, token, () => void load()) }));
 
-    list.replaceChildren(...[...groups.values()].map((draws) => el('section', {},
-      el('div', { class: 'groupHead' },
-        el('h3', { text: draws[0].gacha.title }),
-        el('span', { class: 'muted', text: new Date(draws[0].drawn_at).toLocaleDateString('ja-JP') })),
-      el('div', { class: 'prizeGrid' }, ...draws.map((d) => prizeCard(d, token, () => void load()))))));
+    const gachas = new Map(view.draws.map((d) => [d.gacha.id, d.gacha.title]));
+    const has = (f: (p: Prize) => boolean) => view.draws.some((d) => f(d.prize));
+    setOptions(fGacha, [['', 'すべてのガチャ'], ...gachas]);
+    setOptions(fRarity, [['', 'すべてのレア度'], ...RARITIES.filter((r) => has((p) => p.rarity === r)).map((r): [string, string] => [r, r])]);
+    setOptions(fKind, [['', 'すべての種類'], ...Object.entries(KINDS).filter(([k]) => has((p) => p.kind === k))]);
+    toolbar.hidden = items.length < 2;
+    show();
   };
 
   await load();

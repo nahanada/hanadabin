@@ -70,6 +70,10 @@ button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(-
 .receiveHead h2 { font-size: 1.3rem; margin: 0; }
 .groupHead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 2px solid var(--main); margin: 24px 0 12px; padding-bottom: 4px; }
 .groupHead h3 { margin: 0; font-size: 1.1rem; }
+.toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 12px; }
+.toolbar[hidden] { display: none; }
+.toolbar select { width: 100%; min-width: 0; }
+.prize .count { margin-left: auto; white-space: nowrap; color: var(--main); }
 .prizeGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; }
 .prize { display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid var(--border); border-top: 5px solid var(--rc); border-radius: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
 .prize .media { display: flex; align-items: center; justify-content: center; background: var(--bg); aspect-ratio: 1; }
