@@ -1,5 +1,5 @@
 import { el, header } from '../lib/dom';
-import { downloadUrl, supabase } from '../lib/supabase';
+import { downloadUrl, publicFileUrl, supabase } from '../lib/supabase';
 import { extOf } from '../lib/image';
 import { isInApp, saveButton } from '../lib/save';
 
@@ -7,13 +7,10 @@ type Prize = {
   id: string; kind: 'image' | 'audio' | 'video' | 'text'; name: string; rarity: string;
   source: string; file_path: string | null; thumb_path: string | null; text_body: string | null;
 };
-type Draw = {
-  id: string; drawn_at: string; claimed_at: string | null; batch_id: string;
-  gacha: { id: string; title: string }; prize: Prize;
-};
-type View = { listener: { name: string }; draws: Draw[] } | null;
-// 同じガチャで同じ景品が当たった分は1枚のカードにまとめる（draws は新しい順）
-type Item = { draws: Draw[]; card: HTMLElement };
+// 同じガチャで同じ景品が当たった分は、サーバー側で個数にまとめて返される
+type Draws = { count: number; drawn_at: string; gacha: { id: string; title: string }; prize: Prize };
+type View = { listener: { name: string }; items: Draws[]; hash: string };
+type Item = Draws & { card: HTMLElement };
 
 const RARITIES = ['UR', 'SSR', 'SR', 'R', 'N'];
 const KINDS = { image: '画像', audio: '音声', video: '動画', text: '文字' };
@@ -32,8 +29,7 @@ function showImage(src: string, name: string): void {
   dialog.showModal();
 }
 
-function prizeCard(draws: Draw[], token: string, reload: () => void): HTMLElement {
-  const p = draws[0].prize;
+function prizeCard({ prize: p, count }: Draws): HTMLElement {
   const card = el('article', { class: `prize ${p.rarity}` });
   const info = el('div', { class: 'info' });
   const stored = p.source === 'storage';
@@ -44,16 +40,17 @@ function prizeCard(draws: Draw[], token: string, reload: () => void): HTMLElemen
 
   if (p.kind === 'image' && url) {
     const zoom = el('button', { class: 'media', attrs: { type: 'button', 'aria-label': `${p.name}を拡大` } },
-      el('img', { attrs: { src: url, alt: p.name, loading: 'lazy' } }));
+      // 一覧は小さな画像だけを読み込んで通信量を抑える。元の画像は拡大か保存のときに読み込む
+      el('img', { attrs: { src: stored && p.thumb_path ? publicFileUrl(p.thumb_path) : url, alt: p.name, loading: 'lazy' } }));
     zoom.addEventListener('click', () => showImage(url, p.name));
     card.append(zoom);
   }
-  if (p.kind === 'video' && url) card.append(el('div', { class: 'media' }, el('video', { attrs: { src: url, controls: '' } })));
+  if (p.kind === 'video' && url) card.append(el('div', { class: 'media' }, el('video', { attrs: { src: url, controls: '', preload: 'none' } })));
 
   const title = el('div', { class: 'prizeName' }, badge(p.rarity), el('span', { text: p.name }));
-  if (draws.length > 1) title.append(el('span', { class: 'count', text: `×${draws.length}` }));
+  if (count > 1) title.append(el('span', { class: 'count', text: `×${count}` }));
   info.append(title);
-  if (p.kind === 'audio' && url) info.append(el('audio', { attrs: { src: url, controls: '', preload: 'metadata' } }));
+  if (p.kind === 'audio' && url) info.append(el('audio', { attrs: { src: url, controls: '', preload: 'none' } }));
   if (p.kind === 'text' && p.text_body) info.append(el('pre', { text: p.text_body }));
 
   const actions = el('div', { class: 'actions' });
@@ -61,18 +58,6 @@ function prizeCard(draws: Draw[], token: string, reload: () => void): HTMLElemen
     actions.append(stored
       ? saveButton(url, fileName)
       : el('a', { class: 'btn', text: '保存', attrs: { href: url, rel: 'noopener' } }));
-  }
-  const unclaimed = draws.filter((d) => !d.claimed_at);
-  if (!unclaimed.length) {
-    actions.append(el('div', { class: 'muted claimed', text: '受け取り済み' }));
-  } else {
-    const b = el('button', { class: 'btn ghost', text: '受け取り済みにする', attrs: { type: 'button' } });
-    b.addEventListener('click', async () => {
-      b.disabled = true;
-      await Promise.all(unclaimed.map((d) => supabase.rpc('mark_claimed', { p_token: token, p_draw_id: d.id })));
-      reload();
-    });
-    actions.append(b);
   }
   info.append(actions);
   card.append(info);
@@ -115,24 +100,24 @@ export async function renderListener(root: HTMLElement, token: string): Promise<
   setOptions(fSort, Object.entries(SORTS));
 
   const show = () => {
-    const shownItems = items.filter(({ draws: [d] }) =>
+    const shownItems = items.filter((d) =>
       (!fGacha.value || d.gacha.id === fGacha.value)
       && (!fRarity.value || d.prize.rarity === fRarity.value)
       && (!fKind.value || d.prize.kind === fKind.value));
-    const rank = (i: Item) => RARITIES.indexOf(i.draws[0].prize.rarity);
+    const rank = (i: Item) => RARITIES.indexOf(i.prize.rarity);
     if (fSort.value === 'rarity') shownItems.sort((a, b) => rank(a) - rank(b));
-    if (fSort.value === 'name') shownItems.sort((a, b) => a.draws[0].prize.name.localeCompare(b.draws[0].prize.name, 'ja', { numeric: true }));
+    if (fSort.value === 'name') shownItems.sort((a, b) => a.prize.name.localeCompare(b.prize.name, 'ja', { numeric: true }));
 
-    const count = (list: Item[]) => list.reduce((n, i) => n + i.draws.length, 0);
+    const count = (list: Item[]) => list.reduce((n, i) => n + i.count, 0);
     status.textContent = !items.length ? 'まだ景品はありません。'
       : shownItems.length === items.length ? `${count(items)}件` : `${count(shownItems)} / ${count(items)}件`;
 
     // ガチャごとの区切りは保つ（新しいガチャが上）
     const groups = new Map<string, Item[]>();
-    for (const i of items) groups.set(i.draws[0].gacha.id, []);
-    for (const i of shownItems) groups.get(i.draws[0].gacha.id)!.push(i);
+    for (const i of items) groups.set(i.gacha.id, []);
+    for (const i of shownItems) groups.get(i.gacha.id)!.push(i);
     list.replaceChildren(...[...groups.values()].filter((g) => g.length).map((g) => {
-      const first = g.reduce((a, b) => (a.draws[0].drawn_at > b.draws[0].drawn_at ? a : b)).draws[0];
+      const first = g.reduce((a, b) => (a.drawn_at > b.drawn_at ? a : b));
       return el('section', {},
         el('div', { class: 'groupHead' },
           el('h3', { text: first.gacha.title }),
@@ -144,30 +129,19 @@ export async function renderListener(root: HTMLElement, token: string): Promise<
 
   root.replaceChildren(header(), main);
 
+  // 前に受け取った内容を端末に保存しておき、変化がないときは中身を読み込み直さない
+  const cacheKey = `hanadabin:view:${token}`;
+  let hash: string | null = null;
   let timer: number | undefined;
-  let shown = '';
-  const load = async () => {
-    const { data, error } = await supabase.rpc('get_listener_view', { p_token: token });
-    if (error) { status.textContent = '読み込みに失敗しました。時間をおいて開き直してください。'; status.className = 'error'; return; }
-    const view = data as View;
-    if (!view) { status.textContent = 'このURLは無効です。配信者にご確認ください。'; status.className = 'error'; clearInterval(timer); return; }
-    // 変化がなければ作り直さない（再生中の音声が止まらないように）
-    const next = JSON.stringify(view);
-    if (next === shown) return;
-    shown = next;
 
+  const render = (view: View) => {
+    hash = view.hash;
     status.className = 'muted';
     heading.replaceChildren(el('h2', { text: `${view.listener.name} さんの景品` }), status);
+    items = view.items.map((d) => ({ ...d, card: prizeCard(d) }));
 
-    const same = new Map<string, Draw[]>();
-    for (const d of view.draws) {
-      const key = `${d.gacha.id}/${d.prize.id}`;
-      same.set(key, [...(same.get(key) ?? []), d]);
-    }
-    items = [...same.values()].map((draws) => ({ draws, card: prizeCard(draws, token, () => void load()) }));
-
-    const gachas = new Map(view.draws.map((d) => [d.gacha.id, d.gacha.title]));
-    const has = (f: (p: Prize) => boolean) => view.draws.some((d) => f(d.prize));
+    const gachas = new Map(items.map((d) => [d.gacha.id, d.gacha.title]));
+    const has = (f: (p: Prize) => boolean) => items.some((d) => f(d.prize));
     setOptions(fGacha, [['', 'すべてのガチャ'], ...gachas]);
     setOptions(fRarity, [['', 'すべてのレア度'], ...RARITIES.filter((r) => has((p) => p.rarity === r)).map((r): [string, string] => [r, r])]);
     setOptions(fKind, [['', 'すべての種類'], ...Object.entries(KINDS).filter(([k]) => has((p) => p.kind === k))]);
@@ -175,9 +149,36 @@ export async function renderListener(root: HTMLElement, token: string): Promise<
     show();
   };
 
+  const load = async () => {
+    const { data, error } = await supabase.rpc('get_listener_summary', { p_token: token, p_hash: hash });
+    if (error) {
+      if (!hash) { status.textContent = '読み込みに失敗しました。時間をおいて開き直してください。'; status.className = 'error'; }
+      return;
+    }
+    if (!data) {
+      localStorage.removeItem(cacheKey);
+      list.replaceChildren();
+      toolbar.hidden = true;
+      heading.replaceChildren(status);
+      status.textContent = 'このURLは無効です。配信者にご確認ください。';
+      status.className = 'error';
+      clearInterval(timer);
+      return;
+    }
+    if ((data as { same?: boolean }).same) return;
+    try { localStorage.setItem(cacheKey, JSON.stringify(data)); } catch { /* 保存できない端末では毎回読み込む */ }
+    render(data as View);
+  };
+
+  try {
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) render(JSON.parse(cached) as View);
+  } catch { hash = null; }
   await load();
 
-  // 即時反映: 配信者が引くと届くブロードキャスト。届かない場合に備えて30秒ごとにも更新する。
+  // 即時反映: 配信者が引くと届くブロードキャスト。届かない場合に備えて、画面に戻ったときと1分ごとにも確認する。
+  const check = () => { if (document.visibilityState === 'visible') void load(); };
   supabase.channel(`listener:${token}`).on('broadcast', { event: 'draw' }, () => void load()).subscribe();
-  timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 30000);
+  document.addEventListener('visibilitychange', check);
+  timer = window.setInterval(check, 60000);
 }

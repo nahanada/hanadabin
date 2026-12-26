@@ -175,6 +175,9 @@ async function showGachaList(): Promise<void> {
 
 // ───────── 履歴 ─────────
 
+// 記録はすべて残し、画面には新しいものだけを出す（通信量の節約）
+const HISTORY_LIMIT = 200;
+
 async function showHistory(): Promise<void> {
   const [g, l] = await Promise.all([
     supabase.from('gachas').select('id,title').order('created_at', { ascending: false }),
@@ -189,7 +192,7 @@ async function showHistory(): Promise<void> {
   const gachaSel = select('ガチャ', (g.data ?? []).map((x) => [x.id, x.title]));
   const listenerSel = select('リスナー', (l.data ?? []).map((x) => [x.id, x.memo ? `${x.name}（${x.memo}）` : x.name]));
 
-  type Row = { drawn_at: string; claimed_at: string | null; listeners: { name: string } | null; gachas: { title: string } | null; prizes: { name: string; rarity: string } | null };
+  type Row = { drawn_at: string; listeners: { name: string } | null; gachas: { title: string } | null; prizes: { name: string; rarity: string } | null };
   const fmt = (s: string) => new Date(s).toLocaleString('ja-JP');
   const heading = el('h2');
   const result = el('div');
@@ -197,21 +200,22 @@ async function showHistory(): Promise<void> {
 
   const load = async () => {
     const request = ++latest;
-    let query = supabase.from('draws').select('drawn_at,claimed_at,listeners(name),gachas(title),prizes(name,rarity)');
+    let query = supabase.from('draws').select('drawn_at,listeners(name),gachas(title),prizes(name,rarity)', { count: 'exact' });
     if (gachaSel.value) query = query.eq('gacha_id', gachaSel.value);
     if (listenerSel.value) query = query.eq('listener_id', listenerSel.value);
-    const { data, error } = await query.order('drawn_at', { ascending: false }).limit(1000);
+    const { data, count, error } = await query.order('drawn_at', { ascending: false }).limit(HISTORY_LIMIT);
     if (request !== latest) return; // 後から選び直した結果を優先する
     if (error) return fail('読み込み', error);
     const rows = (data ?? []) as unknown as Row[];
-    heading.textContent = `履歴 ${rows.length}`;
+    const total = count ?? rows.length;
+    heading.textContent = `履歴 ${total}`;
     const table = el('table', { class: 'history' },
-      el('thead', {}, el('tr', {}, ...['日時', 'ガチャ', 'リスナー', '景品', '受け取り'].map((t) => el('th', { text: t })))),
+      el('thead', {}, el('tr', {}, ...['日時', 'ガチャ', 'リスナー', '景品'].map((t) => el('th', { text: t })))),
       el('tbody', {}, ...rows.map((r) => el('tr', {},
         el('td', { text: fmt(r.drawn_at) }), el('td', { text: r.gachas?.title ?? '' }), el('td', { text: r.listeners?.name ?? '' }),
-        el('td', {}, el('span', { class: `tag ${r.prizes?.rarity ?? 'N'}`, text: r.prizes?.rarity ?? '' }), r.prizes?.name ?? ''),
-        el('td', { text: r.claimed_at ? '済' : '' })))));
-    result.replaceChildren(rows.length ? el('div', { class: 'scroll' }, table) : el('p', { class: 'muted', text: '該当なし' }));
+        el('td', {}, el('span', { class: `tag ${r.prizes?.rarity ?? 'N'}`, text: r.prizes?.rarity ?? '' }), r.prizes?.name ?? '')))));
+    result.replaceChildren(rows.length ? el('div', { class: 'scroll' }, table) : el('p', { class: 'muted', text: '該当なし' }),
+      ...(total > rows.length ? [el('p', { class: 'muted', text: `最新${rows.length}件を表示` })] : []));
   };
   gachaSel.addEventListener('change', () => void load());
   listenerSel.addEventListener('change', () => void load());

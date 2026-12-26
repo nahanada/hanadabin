@@ -21,7 +21,7 @@
 
 私に教えてほしいこと: SQLの実行結果（成功／エラー文）、Project URL、anon キー
 
-追加のSQL: 作り直す場合は `supabase/migrations/` のSQLを番号順（0001〜0004）にすべて実行します（権限、確率設定、保存上限800MB）。
+追加のSQL: 作り直す場合は `supabase/migrations/` のSQLを番号順（0001〜0004）にすべて実行します（権限、確率設定、保存上限800MB、受け取りページの通信量削減）。
 
 ## 2. Google Cloud（Googleログイン）
 

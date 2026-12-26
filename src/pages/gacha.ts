@@ -18,6 +18,8 @@ type Prize = {
 
 const RARITIES = ['UR', 'SSR', 'SR', 'R', 'N'];
 const MAX_FILE = 50 * 1024 * 1024;
+// ファイル名は毎回新しくなるので、端末に長期間キャッシュさせてよい（通信量の節約）
+const CACHE = '31536000';
 const ICON: Record<Kind, string> = { image: '画像', audio: '音声', video: '動画', text: '文字' };
 
 // ───────── 部品 ─────────
@@ -253,12 +255,12 @@ export async function showGacha(
         if (f.size > MAX_FILE) { skipped.push(`${f.name}（50MB超）`); continue; }
         const base = `${uid}/${crypto.randomUUID()}`;
         const path = `${base}.${extOf(f.name)}`;
-        const up = await supabase.storage.from('prizes').upload(path, f, { contentType: f.type, upsert: false });
+        const up = await supabase.storage.from('prizes').upload(path, f, { contentType: f.type, cacheControl: CACHE, upsert: false });
         if (up.error) throw up.error;
         let thumbPath: string | null = null;
         const thumb = kind === 'image' ? await makeThumb(f) : null;
         if (thumb) {
-          const t = await supabase.storage.from('prizes').upload(`${base}_t.webp`, thumb, { contentType: 'image/webp', upsert: false });
+          const t = await supabase.storage.from('prizes').upload(`${base}_t.webp`, thumb, { contentType: 'image/webp', cacheControl: CACHE, upsert: false });
           if (!t.error) thumbPath = `${base}_t.webp`;
         }
         const { data, error } = await supabase.from('prizes').insert({

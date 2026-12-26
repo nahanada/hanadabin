@@ -80,6 +80,8 @@ button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(-
 .prize .media img { width: 100%; height: 100%; object-fit: contain; }
 .prize .media video { max-width: 100%; max-height: 100%; }
 .prize button.media { width: 100%; padding: 0; border: 0; cursor: zoom-in; }
+/* 一覧の小さな画像は長押しで保存させない（元の画像は拡大か「保存」から） */
+.prize button.media img { pointer-events: none; -webkit-touch-callout: none; }
 .zoom { max-width: 94vw; max-height: 94vh; padding: 12px; border: 0; border-radius: 12px; text-align: center; }
 .zoom::backdrop { background: rgba(0, 0, 0, 0.6); }
 .zoom img { display: block; max-width: 100%; max-height: calc(94vh - 90px); margin: 0 auto 10px; }
@@ -91,7 +93,6 @@ button.btn.ghost { background: #fff; color: var(--main); border: 1px solid var(-
 .prize pre { margin: 0; padding: 10px; background: var(--bg); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .prize .actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .prize .actions .btn { display: block; width: 100%; text-align: center; text-decoration: none; }
-.prize .claimed { text-align: center; }
 
 /* 管理画面 */
 [hidden] { display: none !important; }
