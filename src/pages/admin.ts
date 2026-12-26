@@ -192,6 +192,9 @@ async function showHistory(): Promise<void> {
   const gachaSel = select('ガチャ', (g.data ?? []).map((x) => [x.id, x.title]));
   const listenerSel = select('リスナー', (l.data ?? []).map((x) => [x.id, x.memo ? `${x.name}（${x.memo}）` : x.name]));
 
+  const raritySel = select('レア度', ['UR', 'SSR', 'SR', 'R', 'N'].map((r) => [r, r]));
+  const kindSel = select('種類', [['image', '画像'], ['audio', '音声'], ['video', '動画'], ['text', '文字']]);
+
   type Row = { drawn_at: string; listeners: { name: string } | null; gachas: { title: string } | null; prizes: { name: string; rarity: string } | null };
   const fmt = (s: string) => new Date(s).toLocaleString('ja-JP');
   const heading = el('h2');
@@ -200,9 +203,11 @@ async function showHistory(): Promise<void> {
 
   const load = async () => {
     const request = ++latest;
-    let query = supabase.from('draws').select('drawn_at,listeners(name),gachas(title),prizes(name,rarity)', { count: 'exact' });
+    let query = supabase.from('draws').select('drawn_at,listeners(name),gachas(title),prizes!inner(name,rarity,kind)', { count: 'exact' });
     if (gachaSel.value) query = query.eq('gacha_id', gachaSel.value);
     if (listenerSel.value) query = query.eq('listener_id', listenerSel.value);
+    if (raritySel.value) query = query.eq('prizes.rarity', raritySel.value);
+    if (kindSel.value) query = query.eq('prizes.kind', kindSel.value);
     const { data, count, error } = await query.order('drawn_at', { ascending: false }).limit(HISTORY_LIMIT);
     if (request !== latest) return; // 後から選び直した結果を優先する
     if (error) return fail('読み込み', error);
@@ -219,7 +224,9 @@ async function showHistory(): Promise<void> {
   };
   gachaSel.addEventListener('change', () => void load());
   listenerSel.addEventListener('change', () => void load());
+  raritySel.addEventListener('change', () => void load());
+  kindSel.addEventListener('change', () => void load());
 
-  body.replaceChildren(el('div', { class: 'card' }, heading, el('div', { class: 'row' }, gachaSel, listenerSel), result));
+  body.replaceChildren(el('div', { class: 'card' }, heading, el('div', { class: 'row' }, gachaSel, listenerSel, raritySel, kindSel), result));
   await load();
 }
